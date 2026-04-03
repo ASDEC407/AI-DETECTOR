@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<title>AI Detector (Text + Code)</title>
+<title>AI Detector</title>
 
 <style>
 body{
@@ -17,17 +17,19 @@ body{
   background:#0f172a;
   padding:20px;
   border-radius:12px;
-  width:500px;
+  width:480px;
 }
 
 textarea{
   width:100%;
   height:140px;
+  box-sizing:border-box;
   background:#020617;
   color:white;
   border:1px solid #1e293b;
   margin:10px 0;
   padding:10px;
+  resize:none;
 }
 
 button{
@@ -37,6 +39,11 @@ button{
   color:white;
   border-radius:6px;
   cursor:pointer;
+  margin-right:10px;
+}
+
+.reset{
+  background:#ef4444;
 }
 
 .result{
@@ -70,9 +77,10 @@ canvas{margin-top:15px;}
 <div class="card">
 <h2>AI Detector (Text / Code)</h2>
 
-<textarea id="input"></textarea>
+<textarea id="input" placeholder="Paste text or code..."></textarea>
 
 <button onclick="run()">Analyze</button>
+<button class="reset" onclick="resetAll()">Reset</button>
 
 <div class="result" id="result"></div>
 <div id="badge"></div>
@@ -99,11 +107,14 @@ function analyze(input){
 
     let naming = /[a-z]+[A-Z]/.test(input) ? 1 : 0;
 
+    let repetition = (input.match(/for|while/g)||[]).length / (lines.length||1);
+
     return {
       type:"code",
       structure: clamp(1 - indent/10,0,1),
       comments,
-      naming
+      naming,
+      repetition
     };
 
   } else {
@@ -112,18 +123,21 @@ function analyze(input){
     let sentences = input.split(/[.!?]/);
 
     let lengths = sentences.map(s=>s.split(" ").length);
-    let burst = variance(lengths)/50;
+    let burst = clamp(variance(lengths)/40,0,1);
 
     let unique = new Set(words).size;
     let diversity = unique / (words.length||1);
 
     let repetition = 1 - diversity;
 
+    let formality = input.match(/however|therefore|moreover/i)?0.8:0.3;
+
     return {
       type:"text",
-      burst: clamp(burst,0,1),
+      burst,
       diversity,
-      repetition
+      repetition,
+      formality
     };
   }
 }
@@ -131,8 +145,9 @@ function analyze(input){
 // ===== FUZZY =====
 function fuzz(v){
   return {
-    low: Math.max(0,1-v*2),
-    high: Math.max(0,(v-0.5)*2)
+    low: Math.max(0,1-v),
+    med: 1-Math.abs(v-0.5)*2,
+    high: Math.max(0,v)
   };
 }
 
@@ -144,29 +159,44 @@ function runFuzzy(f){
 
   function fire(label,str,set){
     rules.push({label,str});
-    if(set=="ai") ai=Math.max(ai,str);
-    else real=Math.max(real,str);
+    if(set=="ai") ai+=str;
+    else real+=str;
   }
 
   if(f.type=="text"){
+
     let b=fuzz(f.burst);
     let r=fuzz(f.repetition);
     let d=fuzz(f.diversity);
+    let fm=fuzz(f.formality);
 
-    fire("Low burst + high repetition → AI", Math.min(b.low,r.high),"ai");
-    fire("High diversity → Human", d.high,"real");
+    fire("Low burstiness → AI", b.low*0.6,"ai");
+    fire("High repetition → AI", r.high*0.7,"ai");
+    fire("High formality → AI", fm.high*0.5,"ai");
+
+    fire("High diversity → Human", d.high*0.7,"real");
+    fire("High burstiness → Human", b.high*0.6,"real");
 
   } else {
 
     let s=fuzz(f.structure);
     let n=fuzz(f.naming);
+    let c=fuzz(f.comments);
+    let r=fuzz(f.repetition);
 
-    fire("High structure + clean naming → AI", Math.min(s.high,n.high),"ai");
-    fire("Low structure → Human", s.low,"real");
+    fire("Clean structure → AI", s.high*0.6,"ai");
+    fire("Consistent naming → AI", n.high*0.6,"ai");
+
+    fire("Irregular structure → Human", s.low*0.7,"real");
+    fire("Less comments → Human", c.low*0.5,"real");
+    fire("Random repetition → Human", r.low*0.5,"real");
   }
 
-  // defuzzification (normalized centroid-like)
-  let score = ai / (ai + real || 1);
+  // smoother scoring
+  let score = ai / (ai + real + 0.001);
+
+  // add slight smoothing (no extremes)
+  score = 0.85*score + 0.075;
 
   let verdict =
     score<0.4?"REAL":
@@ -178,7 +208,8 @@ function runFuzzy(f){
 
 // ===== RUN =====
 function run(){
-  let input=document.getElementById("input").value;
+  let input=document.getElementById("input").value.trim();
+  if(!input) return;
 
   let f=analyze(input);
   let r=runFuzzy(f);
@@ -196,6 +227,17 @@ function run(){
   explain(r,f);
 }
 
+// ===== RESET =====
+function resetAll(){
+  document.getElementById("input").value="";
+  document.getElementById("result").innerText="";
+  document.getElementById("badge").innerHTML="";
+  document.getElementById("rules").innerHTML="";
+  document.getElementById("explain").innerHTML="";
+  let ctx=document.getElementById("chart").getContext("2d");
+  ctx.clearRect(0,0,350,200);
+}
+
 // ===== GRAPH =====
 function draw(r){
   let c=document.getElementById("chart");
@@ -209,24 +251,37 @@ function draw(r){
   ctx.fillStyle="#0f172a";
   ctx.fillRect(0,0,350,200);
 
+  // AI
   ctx.beginPath();
   ctx.fillStyle="#ef4444";
   ctx.moveTo(175,100);
   ctx.arc(175,100,70,0,angle);
   ctx.fill();
 
+  // REAL
   ctx.beginPath();
   ctx.fillStyle="#22c55e";
   ctx.moveTo(175,100);
   ctx.arc(175,100,70,angle,2*Math.PI);
   ctx.fill();
+
+  // donut center
+  ctx.beginPath();
+  ctx.fillStyle="#0f172a";
+  ctx.arc(175,100,35,0,2*Math.PI);
+  ctx.fill();
+
+  // percentage text
+  ctx.fillStyle="white";
+  ctx.font="16px Arial";
+  ctx.fillText(Math.round(r.score*100)+"%",150,105);
 }
 
 // ===== RULES =====
 function showRules(r){
   let html="<b>Rules Fired:</b><br>";
   r.rules.forEach(x=>{
-    if(x.str>0.1){
+    if(x.str>0.15){
       html+=x.label+"<br>";
     }
   });
@@ -237,8 +292,8 @@ function showRules(r){
 function explain(r,f){
   document.getElementById("explain").innerHTML =
     `<b>Explanation:</b><br>
-     The system analyzed ${f.type} patterns and applied fuzzy rules.
-     Based on Mamdani inference and defuzzification, the AI probability is ${Math.round(r.score*100)}%.`;
+     The system analyzed ${f.type} patterns using multiple features and applied Mamdani fuzzy inference.
+     Final probability obtained through defuzzification: ${Math.round(r.score*100)}%.`;
 }
 
 // ===== UTILS =====
