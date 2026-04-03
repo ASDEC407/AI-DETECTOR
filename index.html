@@ -170,12 +170,14 @@ function runFuzzy(f){
     let d=fuzz(f.diversity);
     let fm=fuzz(f.formality);
 
-    fire("Low burstiness → AI", b.low*0.6,"ai");
-    fire("High repetition → AI", r.high*0.7,"ai");
-    fire("High formality → AI", fm.high*0.5,"ai");
+    // 🔥 UPDATED STRONG RULES
+    fire("Low burstiness → AI", b.low*0.8,"ai");
+    fire("High repetition → AI", r.high*0.8,"ai");
+    fire("High formality → AI", fm.high*0.7,"ai");
+    fire("Medium diversity + low burst → AI", Math.min(d.med,b.low)*0.7,"ai");
 
-    fire("High diversity → Human", d.high*0.7,"real");
-    fire("High burstiness → Human", b.high*0.6,"real");
+    fire("High diversity → Human", d.high*0.8,"real");
+    fire("High burstiness → Human", b.high*0.8,"real");
 
   } else {
 
@@ -195,7 +197,7 @@ function runFuzzy(f){
   // smoother scoring
   let score = ai / (ai + real + 0.001);
 
-  // add slight smoothing (no extremes)
+  // smoothing (no extremes)
   score = 0.85*score + 0.075;
 
   let verdict =
@@ -251,27 +253,23 @@ function draw(r){
   ctx.fillStyle="#0f172a";
   ctx.fillRect(0,0,350,200);
 
-  // AI
   ctx.beginPath();
   ctx.fillStyle="#ef4444";
   ctx.moveTo(175,100);
   ctx.arc(175,100,70,0,angle);
   ctx.fill();
 
-  // REAL
   ctx.beginPath();
   ctx.fillStyle="#22c55e";
   ctx.moveTo(175,100);
   ctx.arc(175,100,70,angle,2*Math.PI);
   ctx.fill();
 
-  // donut center
   ctx.beginPath();
   ctx.fillStyle="#0f172a";
   ctx.arc(175,100,35,0,2*Math.PI);
   ctx.fill();
 
-  // percentage text
   ctx.fillStyle="white";
   ctx.font="16px Arial";
   ctx.fillText(Math.round(r.score*100)+"%",150,105);
