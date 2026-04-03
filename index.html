@@ -1,1003 +1,258 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>FuzzyDetect — AI Text Analyzer</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+<title>AI Detector (Text + Code)</title>
+
 <style>
-  :root {
-    --bg: #0d0f12;
-    --surface: #141720;
-    --border: #252a36;
-    --accent: #f5a623;
-    --accent2: #4ecdc4;
-    --accent3: #e05f5f;
-    --text: #dde1ed;
-    --muted: #636b80;
-    --mono: 'Space Mono', monospace;
-    --sans: 'Syne', sans-serif;
-  }
+body{
+  font-family: Arial;
+  background:#020617;
+  color:white;
+  display:flex;
+  justify-content:center;
+  padding:40px;
+}
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+.card{
+  background:#0f172a;
+  padding:20px;
+  border-radius:12px;
+  width:500px;
+}
 
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--mono);
-    min-height: 100vh;
-    padding: 0 0 60px;
-  }
+textarea{
+  width:100%;
+  height:140px;
+  background:#020617;
+  color:white;
+  border:1px solid #1e293b;
+  margin:10px 0;
+  padding:10px;
+}
 
-  /* HEADER */
-  header {
-    padding: 32px 40px 24px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: flex-end;
-    gap: 20px;
-    flex-wrap: wrap;
-  }
-  .logo-block { flex: 1; }
-  .logo-block h1 {
-    font-family: var(--sans);
-    font-size: 2.2rem;
-    font-weight: 800;
-    letter-spacing: -1px;
-    line-height: 1;
-  }
-  .logo-block h1 span { color: var(--accent); }
-  .logo-block p {
-    font-size: 0.72rem;
-    color: var(--muted);
-    margin-top: 6px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .badge {
-    background: #1e2230;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 8px 14px;
-    font-size: 0.68rem;
-    color: var(--muted);
-    letter-spacing: 0.05em;
-    line-height: 1.6;
-    text-align: right;
-  }
-  .badge strong { color: var(--accent2); display: block; font-size: 0.75rem; }
+button{
+  padding:10px;
+  background:#22c55e;
+  border:none;
+  color:white;
+  border-radius:6px;
+  cursor:pointer;
+}
 
-  /* MAIN LAYOUT */
-  main {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1px;
-    background: var(--border);
-    min-height: calc(100vh - 120px);
-  }
+.result{
+  font-size:20px;
+  margin-top:10px;
+}
 
-  .panel {
-    background: var(--bg);
-    padding: 28px 32px;
-  }
-  .panel-label {
-    font-size: 0.65rem;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 14px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .panel-label::before {
-    content: '';
-    display: inline-block;
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
+.badge{
+  padding:5px 10px;
+  border-radius:6px;
+  display:inline-block;
+  margin-top:5px;
+}
 
-  /* INPUT PANEL */
-  #input-panel { grid-column: 1; grid-row: 1; }
+.ai{background:#ef444422;color:#ef4444;}
+.real{background:#22c55e22;color:#22c55e;}
+.mid{background:#facc1522;color:#facc15;}
 
-  textarea {
-    width: 100%;
-    height: 280px;
-    background: #0a0c10;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: 0.82rem;
-    line-height: 1.7;
-    padding: 16px;
-    resize: vertical;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-  textarea:focus { border-color: var(--accent); }
-  textarea::placeholder { color: var(--muted); font-size: 0.78rem; }
+canvas{margin-top:15px;}
 
-  .btn-row {
-    display: flex;
-    gap: 10px;
-    margin-top: 14px;
-    flex-wrap: wrap;
-  }
-
-  button {
-    font-family: var(--mono);
-    font-size: 0.78rem;
-    padding: 10px 22px;
-    border-radius: 6px;
-    border: 1px solid;
-    cursor: pointer;
-    transition: all 0.15s;
-    letter-spacing: 0.04em;
-  }
-  #analyze-btn {
-    background: var(--accent);
-    color: #000;
-    border-color: var(--accent);
-    font-weight: 700;
-  }
-  #analyze-btn:hover { background: #ffc04a; }
-  #clear-btn {
-    background: transparent;
-    color: var(--muted);
-    border-color: var(--border);
-  }
-  #clear-btn:hover { border-color: var(--muted); color: var(--text); }
-
-  .sample-row {
-    margin-top: 10px;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .sample-btn {
-    background: transparent;
-    color: var(--muted);
-    border-color: var(--border);
-    padding: 6px 12px;
-    font-size: 0.68rem;
-  }
-  .sample-btn:hover { border-color: var(--accent2); color: var(--accent2); }
-
-  /* VERDICT PANEL */
-  #verdict-panel { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }
-
-  .verdict-placeholder {
-    text-align: center;
-    color: var(--muted);
-    font-size: 0.78rem;
-    line-height: 2;
-  }
-  .verdict-placeholder .big { font-size: 3rem; display: block; opacity: 0.15; margin-bottom: 10px; }
-
-  #verdict-display { display: none; width: 100%; }
-
-  .verdict-score {
-    text-align: center;
-    margin-bottom: 20px;
-  }
-  .verdict-score .pct {
-    font-family: var(--sans);
-    font-size: 5.5rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -3px;
-  }
-  .verdict-score .pct.ai { color: var(--accent3); }
-  .verdict-score .pct.human { color: var(--accent2); }
-  .verdict-score .label {
-    font-size: 0.72rem;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-top: 4px;
-  }
-
-  .verdict-bar-wrap {
-    height: 8px;
-    background: #1e2230;
-    border-radius: 4px;
-    overflow: hidden;
-    margin-bottom: 20px;
-  }
-  #verdict-bar {
-    height: 100%;
-    width: 0;
-    border-radius: 4px;
-    transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .verdict-tag {
-    display: inline-block;
-    padding: 8px 24px;
-    border-radius: 999px;
-    font-family: var(--sans);
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    margin: 0 auto 24px;
-    display: block;
-    text-align: center;
-    width: fit-content;
-  }
-  .verdict-tag.ai { background: rgba(224,95,95,0.15); color: var(--accent3); border: 1px solid var(--accent3); }
-  .verdict-tag.human { background: rgba(78,205,196,0.12); color: var(--accent2); border: 1px solid var(--accent2); }
-
-  .confidence-row {
-    display: flex;
-    justify-content: space-around;
-    gap: 10px;
-    font-size: 0.7rem;
-    color: var(--muted);
-    border-top: 1px solid var(--border);
-    padding-top: 16px;
-  }
-  .conf-item { text-align: center; }
-  .conf-item strong { display: block; color: var(--text); font-size: 0.85rem; margin-bottom: 2px; }
-
-  /* CHART PANEL */
-  #chart-panel { grid-column: 1; grid-row: 2; }
-  .chart-wrap { height: 220px; position: relative; }
-
-  /* RULES PANEL */
-  #rules-panel { grid-column: 2; grid-row: 2; }
-
-  .rules-list { display: flex; flex-direction: column; gap: 8px; }
-  .rule-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: 6px;
-    background: #0f1218;
-    border: 1px solid transparent;
-    font-size: 0.73rem;
-    line-height: 1.5;
-    transition: all 0.3s;
-  }
-  .rule-item.fired {
-    border-color: var(--accent);
-    background: rgba(245,166,35,0.06);
-  }
-  .rule-item.fired-ai {
-    border-color: var(--accent3);
-    background: rgba(224,95,95,0.06);
-  }
-  .rule-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: var(--border);
-    margin-top: 4px;
-    flex-shrink: 0;
-    transition: background 0.3s;
-  }
-  .rule-item.fired .rule-dot { background: var(--accent); }
-  .rule-item.fired-ai .rule-dot { background: var(--accent3); }
-
-  .rule-name {
-    color: var(--accent);
-    font-size: 0.68rem;
-    display: block;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 2px;
-  }
-  .rule-item.fired-ai .rule-name { color: var(--accent3); }
-  .rule-item:not(.fired):not(.fired-ai) .rule-name { color: var(--muted); }
-
-  .rule-strength {
-    margin-left: auto;
-    font-size: 0.68rem;
-    color: var(--muted);
-    flex-shrink: 0;
-  }
-  .rule-item.fired .rule-strength { color: var(--accent); }
-  .rule-item.fired-ai .rule-strength { color: var(--accent3); }
-
-  /* FEATURES PANEL */
-  #features-panel { grid-column: 1 / 3; grid-row: 3; }
-  .features-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 10px;
-  }
-  .feat-card {
-    background: #0f1218;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 14px;
-  }
-  .feat-card .feat-label {
-    font-size: 0.62rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--muted);
-    margin-bottom: 6px;
-  }
-  .feat-card .feat-val {
-    font-size: 1.3rem;
-    font-family: var(--sans);
-    font-weight: 600;
-  }
-  .feat-card .feat-bar {
-    height: 3px;
-    background: var(--border);
-    border-radius: 2px;
-    margin-top: 8px;
-    overflow: hidden;
-  }
-  .feat-card .feat-bar-fill {
-    height: 100%;
-    border-radius: 2px;
-    background: var(--accent);
-    transition: width 0.8s ease;
-  }
-
-  .placeholder-rules {
-    color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 2;
-    text-align: center;
-    padding: 30px 0;
-  }
-
-  /* Responsive */
-  @media (max-width: 720px) {
-    header { padding: 20px; }
-    main { grid-template-columns: 1fr; }
-    #chart-panel, #rules-panel, #features-panel { grid-column: 1; }
-    #verdict-panel { grid-row: 2; }
-    #chart-panel { grid-row: 3; }
-    #rules-panel { grid-row: 4; }
-    #features-panel { grid-row: 5; }
-    .panel { padding: 20px; }
-  }
+.rules, .explain{
+  margin-top:15px;
+  font-size:13px;
+  color:#94a3b8;
+}
 </style>
 </head>
+
 <body>
 
-<header>
-  <div class="logo-block">
-    <h1>Fuzzy<span>Detect</span></h1>
-    <p>AI Text &amp; Code Analyzer · Mamdani Fuzzy Inference System</p>
-  </div>
-  <div class="badge">
-    <strong>METHOD</strong>
-    Mamdani FIS · Centroid Defuzzification<br>
-    Membership: Triangular · Rules: 8
-  </div>
-</header>
+<div class="card">
+<h2>AI Detector (Text / Code)</h2>
 
-<main>
+<textarea id="input"></textarea>
 
-  <!-- INPUT -->
-  <div class="panel" id="input-panel">
-    <div class="panel-label">Input — Paste text or code below</div>
-    <textarea id="text-input" placeholder="Paste any text or code here to analyze it for AI authorship...&#10;&#10;Works with essays, articles, explanations, code snippets, and more.&#10;Minimum ~50 words for best accuracy."></textarea>
-    <div class="btn-row">
-      <button id="analyze-btn" onclick="runAnalysis()">▶ Analyze</button>
-      <button id="clear-btn" onclick="clearAll()">✕ Clear</button>
-    </div>
-    <div class="sample-row">
-      <span style="font-size:0.65rem;color:var(--muted);align-self:center;">Samples:</span>
-      <button class="sample-btn" onclick="loadSample('ai')">AI Sample</button>
-      <button class="sample-btn" onclick="loadSample('human')">Human Sample</button>
-      <button class="sample-btn" onclick="loadSample('code_ai')">AI Code</button>
-      <button class="sample-btn" onclick="loadSample('code_human')">Human Code</button>
-    </div>
-  </div>
+<button onclick="run()">Analyze</button>
 
-  <!-- VERDICT -->
-  <div class="panel" id="verdict-panel">
-    <div class="panel-label">Verdict</div>
-    <div class="verdict-placeholder" id="verdict-placeholder">
-      <span class="big">◎</span>
-      Awaiting input...<br>
-      Paste text and click Analyze
-    </div>
-    <div id="verdict-display">
-      <div class="verdict-score">
-        <div class="pct" id="verdict-pct">—</div>
-        <div class="label">AI Probability (Defuzzified)</div>
-      </div>
-      <div class="verdict-bar-wrap">
-        <div id="verdict-bar"></div>
-      </div>
-      <div id="verdict-tag" class="verdict-tag">—</div>
-      <div class="confidence-row">
-        <div class="conf-item"><strong id="conf-low">—</strong>Low (&lt;40%)</div>
-        <div class="conf-item"><strong id="conf-mid">—</strong>Medium</div>
-        <div class="conf-item"><strong id="conf-high">—</strong>High (&gt;70%)</div>
-      </div>
-    </div>
-  </div>
+<div class="result" id="result"></div>
+<div id="badge"></div>
 
-  <!-- CHART -->
-  <div class="panel" id="chart-panel">
-    <div class="panel-label">AI Probability — Output Membership Function</div>
-    <div class="chart-wrap">
-      <canvas id="mf-chart"></canvas>
-    </div>
-  </div>
+<canvas id="chart" width="350" height="200"></canvas>
 
-  <!-- RULES -->
-  <div class="panel" id="rules-panel">
-    <div class="panel-label">Fuzzy Rules — Fired This Analysis</div>
-    <div id="rules-output">
-      <div class="placeholder-rules">No analysis run yet.</div>
-    </div>
-  </div>
-
-  <!-- FEATURES -->
-  <div class="panel" id="features-panel">
-    <div class="panel-label">Feature Scores — Extracted from Input</div>
-    <div class="features-grid" id="features-grid">
-      <div class="feat-card">
-        <div class="feat-label">Lexical Diversity</div>
-        <div class="feat-val" style="color:var(--muted)">—</div>
-        <div class="feat-bar"><div class="feat-bar-fill" style="width:0%"></div></div>
-      </div>
-      <div class="feat-card">
-        <div class="feat-label">Burstiness</div>
-        <div class="feat-val" style="color:var(--muted)">—</div>
-        <div class="feat-bar"><div class="feat-bar-fill" style="width:0%"></div></div>
-      </div>
-      <div class="feat-card">
-        <div class="feat-label">Filler Phrases</div>
-        <div class="feat-val" style="color:var(--muted)">—</div>
-        <div class="feat-bar"><div class="feat-bar-fill" style="width:0%"></div></div>
-      </div>
-      <div class="feat-card">
-        <div class="feat-label">Repetition</div>
-        <div class="feat-val" style="color:var(--muted)">—</div>
-        <div class="feat-bar"><div class="feat-bar-fill" style="width:0%"></div></div>
-      </div>
-      <div class="feat-card">
-        <div class="feat-label">Structural Smoothness</div>
-        <div class="feat-val" style="color:var(--muted)">—</div>
-        <div class="feat-bar"><div class="feat-bar-fill" style="width:0%"></div></div>
-      </div>
-      <div class="feat-card">
-        <div class="feat-label">Sentence Uniformity</div>
-        <div class="feat-val" style="color:var(--muted)">—</div>
-        <div class="feat-bar"><div class="feat-bar-fill" style="width:0%"></div></div>
-      </div>
-    </div>
-  </div>
-
-</main>
+<div class="rules" id="rules"></div>
+<div class="explain" id="explain"></div>
+</div>
 
 <script>
-// ─── SAMPLE TEXTS ──────────────────────────────────────────────────────────
-const samples = {
-  ai: `Artificial intelligence has revolutionized numerous industries by enabling machines to perform tasks that were previously thought to require human intelligence. From natural language processing to computer vision, AI systems have demonstrated remarkable capabilities that continue to expand the boundaries of what technology can achieve. It is important to note that these advancements come with both opportunities and challenges. Organizations must carefully consider the ethical implications of deploying AI systems in high-stakes environments. Furthermore, it is crucial to ensure that these technologies are developed responsibly and with appropriate oversight. In conclusion, the future of artificial intelligence holds tremendous promise, and society must work collaboratively to harness its potential while mitigating associated risks.`,
 
-  human: `I've been messing around with AI stuff for a few months now and honestly it's kind of a mixed bag? Like, some things are genuinely impressive - I used it to debug a really gnarly async issue last week and saved probably 3 hours. But other times it just... confidently produces garbage. The weirdest part is you can't always tell which is which without already knowing the answer yourself. My coworker thinks it'll replace us all within 5 years but I think he's been reading too many tech blogs. Anyway I'm mostly using it for boilerplate and rough drafts now, which feels sustainable.`,
+// ===== FEATURE EXTRACTION =====
+function analyze(input){
 
-  code_ai: `# Function to calculate the factorial of a number
-def calculate_factorial(n):
-    """
-    This function calculates the factorial of a given number.
-    
-    Parameters:
-    n (int): The number for which to calculate the factorial
-    
-    Returns:
-    int: The factorial of the given number
-    """
-    # Check if the input is valid
-    if not isinstance(n, int) or n < 0:
-        raise ValueError("Input must be a non-negative integer")
-    
-    # Base case: factorial of 0 or 1 is 1
-    if n == 0 or n == 1:
-        return 1
-    
-    # Recursive case: n! = n * (n-1)!
-    result = 1
-    for i in range(2, n + 1):
-        result *= i
-    
-    return result`,
+  let isCode = input.includes("{") || input.includes(";") || input.includes("function");
 
-  code_human: `def fact(n):
-    # dont call this with negatives lol
-    if n < 2: return 1
-    return n * fact(n-1)
+  if(isCode){
+    let lines = input.split("\n");
 
-# TODO: add memoization later if perf is bad
-# tested up to ~900ish before hitting recursion limit`
-};
+    let indent = variance(lines.map(l=>l.search(/\S|$/)));
 
-// ─── FUZZY MEMBERSHIP FUNCTIONS (Triangular) ───────────────────────────────
-function trimf(x, a, b, c) {
-  if (x <= a || x >= c) return 0;
-  if (x <= b) return (x - a) / (b - a);
-  return (c - x) / (c - b);
-}
+    let comments = (input.match(/\/\//g)||[]).length / (lines.length||1);
 
-function trapmf(x, a, b, c, d) {
-  if (x <= a || x >= d) return 0;
-  if (x >= b && x <= c) return 1;
-  if (x < b) return (x - a) / (b - a);
-  return (d - x) / (d - c);
-}
+    let naming = /[a-z]+[A-Z]/.test(input) ? 1 : 0;
 
-// ─── FEATURE EXTRACTION ────────────────────────────────────────────────────
-function extractFeatures(text) {
-  const words = text.toLowerCase().match(/\b[a-z']+\b/g) || [];
-  const sentences = text.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 5);
-  const totalWords = words.length;
+    return {
+      type:"code",
+      structure: clamp(1 - indent/10,0,1),
+      comments,
+      naming
+    };
 
-  // 1. Lexical Diversity (Type-Token Ratio) — AI tends to be slightly lower but very consistent
-  const uniqueWords = new Set(words).size;
-  const ttr = totalWords > 0 ? uniqueWords / totalWords : 0;
-  // Normalize: very high TTR = human (varied vocab); medium = AI
-  // AI tends to score around 0.45-0.65; humans vary more
-  const lexicalDiversity = Math.max(0, Math.min(1, (0.75 - ttr) / 0.4));
+  } else {
 
-  // 2. Burstiness — variance in sentence lengths; humans are "burstier"
-  const sentLengths = sentences.map(s => s.split(/\s+/).length);
-  const avgLen = sentLengths.reduce((a, b) => a + b, 0) / (sentLengths.length || 1);
-  const variance = sentLengths.reduce((a, b) => a + (b - avgLen) ** 2, 0) / (sentLengths.length || 1);
-  const cv = avgLen > 0 ? Math.sqrt(variance) / avgLen : 0; // Coefficient of variation
-  // Low CV = uniform = AI; High CV = bursty = human
-  const burstiness = Math.max(0, Math.min(1, 1 - cv / 0.8));
+    let words = input.split(/\s+/);
+    let sentences = input.split(/[.!?]/);
 
-  // 3. Filler / AI-signature phrases
-  const fillerPhrases = [
-    /\bit is important to (note|mention|highlight|acknowledge)/gi,
-    /\bfurthermore\b/gi,
-    /\bin conclusion\b/gi,
-    /\bit is (crucial|essential|vital) to/gi,
-    /\bmoreover\b/gi,
-    /\bnevertheless\b/gi,
-    /\bin summary\b/gi,
-    /\boverall\b.*\bit (can|is|has)/gi,
-    /\bthat (said|being said)\b/gi,
-    /\bthis (allows|enables|ensures|facilitates)/gi,
-    /\bdiverse (range|array|set) of\b/gi,
-    /\brobust\b/gi,
-    /\bseamlessly\b/gi,
-    /\bdelve\b/gi,
-    /\blandscape\b/gi,
-    /\btremendous (potential|promise|impact)/gi,
-    /\bfoster(ing)? (a|an|the)?\s*(sense|culture|environment)/gi,
-    /\bharnessing? (the)? potential/gi,
-    /\bholistic(ally)?\b/gi,
-    /\bparadigm\b/gi,
-    /\bsuffice (it to say|to say that)\b/gi
-  ];
-  let fillerCount = 0;
-  fillerPhrases.forEach(re => { const m = text.match(re); if (m) fillerCount += m.length; });
-  const fillerScore = Math.min(1, fillerCount / 4);
+    let lengths = sentences.map(s=>s.split(" ").length);
+    let burst = variance(lengths)/50;
 
-  // 4. Repetition score — same bigrams repeated
-  const bigrams = [];
-  for (let i = 0; i < words.length - 1; i++) bigrams.push(words[i] + '_' + words[i + 1]);
-  const bigramCounts = {};
-  bigrams.forEach(b => { bigramCounts[b] = (bigramCounts[b] || 0) + 1; });
-  const repeatedBigrams = Object.values(bigramCounts).filter(c => c > 1).length;
-  const repetitionScore = Math.min(1, repeatedBigrams / (bigrams.length * 0.12 || 1));
+    let unique = new Set(words).size;
+    let diversity = unique / (words.length||1);
 
-  // 5. Structural Smoothness — AI text tends to have very clean paragraph/sentence structure
-  // Measure: ratio of sentences that start with common AI transition words
-  const transitionStarters = /^(additionally|furthermore|moreover|however|therefore|thus|consequently|in addition|as a result|on the other hand|first|second|third|finally|in conclusion|to summarize|notably|importantly|significantly)/i;
-  const transitionCount = sentences.filter(s => transitionStarters.test(s.trim())).length;
-  const structuralSmoothness = Math.min(1, transitionCount / (sentences.length * 0.5 || 1));
+    let repetition = 1 - diversity;
 
-  // 6. Sentence Uniformity — AI tends to have more uniform sentence lengths
-  // Already computed variance, let's normalize differently here
-  const maxLen = Math.max(...sentLengths, 1);
-  const minLen = Math.min(...sentLengths, 1);
-  const lenRange = maxLen - minLen;
-  const uniformity = Math.max(0, Math.min(1, 1 - lenRange / 50));
-
-  // 7. Code-specific features
-  const isCode = /\b(def |function |class |const |var |let |import |return |if\s*\(|for\s*\(|#.*\n|\/\/.*\n|\/\*\*|\s{4}|\t)/.test(text);
-  let codeAI = 0;
-  if (isCode) {
-    // Excessive docstrings / comments
-    const commentLines = (text.match(/^\s*(#|\/\/|\/\*|\*).*/gm) || []).length;
-    const totalLines = text.split('\n').filter(l => l.trim()).length;
-    const commentRatio = commentLines / (totalLines || 1);
-    // Generic variable names
-    const genericVars = (text.match(/\b(result|value|data|item|element|temp|output|input|number|string|flag|count|total|index|arr|lst)\b/gi) || []).length;
-    // Perfect indentation uniformity
-    const indentLines = (text.match(/^\s+\S/gm) || []).map(l => l.match(/^\s+/)[0].length);
-    const indentSet = new Set(indentLines.map(i => i % 4 === 0 ? 1 : 0));
-    codeAI = Math.min(1, commentRatio * 1.5 + genericVars / 20 + (indentSet.size === 1 ? 0.2 : 0));
+    return {
+      type:"text",
+      burst: clamp(burst,0,1),
+      diversity,
+      repetition
+    };
   }
+}
 
+// ===== FUZZY =====
+function fuzz(v){
   return {
-    lexicalDiversity: Math.max(0, Math.min(1, lexicalDiversity)),
-    burstiness: Math.max(0, Math.min(1, burstiness)),
-    fillerScore: Math.max(0, Math.min(1, fillerScore)),
-    repetitionScore: Math.max(0, Math.min(1, repetitionScore)),
-    structuralSmoothness: Math.max(0, Math.min(1, structuralSmoothness)),
-    uniformity: Math.max(0, Math.min(1, uniformity)),
-    codeAI: isCode ? Math.max(0, Math.min(1, codeAI)) : null,
-    isCode,
-    wordCount: totalWords,
-    sentenceCount: sentences.length
+    low: Math.max(0,1-v*2),
+    high: Math.max(0,(v-0.5)*2)
   };
 }
 
-// ─── FUZZIFICATION ─────────────────────────────────────────────────────────
-function fuzzify(features) {
-  const f = features;
+// ===== MAMDANI =====
+function runFuzzy(f){
 
-  return {
-    // Each input fuzzified into LOW / MEDIUM / HIGH membership
-    lexDiv: {
-      low:  trapmf(f.lexicalDiversity, 0, 0, 0.25, 0.5),
-      mid:  trimf(f.lexicalDiversity, 0.25, 0.5, 0.75),
-      high: trapmf(f.lexicalDiversity, 0.5, 0.75, 1, 1)
-    },
-    burst: {
-      low:  trapmf(f.burstiness, 0, 0, 0.25, 0.5),
-      mid:  trimf(f.burstiness, 0.25, 0.5, 0.75),
-      high: trapmf(f.burstiness, 0.5, 0.75, 1, 1)
-    },
-    filler: {
-      low:  trapmf(f.fillerScore, 0, 0, 0.2, 0.45),
-      mid:  trimf(f.fillerScore, 0.2, 0.45, 0.7),
-      high: trapmf(f.fillerScore, 0.45, 0.7, 1, 1)
-    },
-    repetition: {
-      low:  trapmf(f.repetitionScore, 0, 0, 0.2, 0.45),
-      mid:  trimf(f.repetitionScore, 0.2, 0.45, 0.7),
-      high: trapmf(f.repetitionScore, 0.45, 0.7, 1, 1)
-    },
-    smooth: {
-      low:  trapmf(f.structuralSmoothness, 0, 0, 0.2, 0.45),
-      mid:  trimf(f.structuralSmoothness, 0.2, 0.45, 0.7),
-      high: trapmf(f.structuralSmoothness, 0.45, 0.7, 1, 1)
-    },
-    uniform: {
-      low:  trapmf(f.uniformity, 0, 0, 0.25, 0.5),
-      mid:  trimf(f.uniformity, 0.25, 0.5, 0.75),
-      high: trapmf(f.uniformity, 0.5, 0.75, 1, 1)
-    }
-  };
-}
+  let rules=[];
+  let ai=0, real=0;
 
-// ─── MAMDANI RULE INFERENCE ────────────────────────────────────────────────
-// Output membership functions: LOW_AI (0–40), MED_AI (30–70), HIGH_AI (60–100)
-// Centroid defuzzification over [0, 100]
-
-function applyRules(fz, features) {
-  const rules = [];
-
-  // RULE 1: HIGH filler phrases → HIGH AI
-  const r1 = fz.filler.high;
-  rules.push({ name: 'R1 · Filler Phrases', desc: 'High use of AI-signature phrases (e.g., "furthermore", "it is important to note") → strongly AI-authored', strength: r1, output: 'HIGH_AI', direction: 'ai' });
-
-  // RULE 2: LOW burstiness AND HIGH uniformity → HIGH AI
-  const r2 = Math.min(fz.burst.low, fz.uniform.high);
-  rules.push({ name: 'R2 · Low Burstiness + Uniform Sentences', desc: 'Sentences are too uniform in length with little variation — a hallmark of AI-generated text', strength: r2, output: 'HIGH_AI', direction: 'ai' });
-
-  // RULE 3: HIGH burstiness AND LOW filler → LOW AI (human)
-  const r3 = Math.min(fz.burst.high, fz.filler.low);
-  rules.push({ name: 'R3 · High Burstiness + Low Filler', desc: 'Natural variation in sentence length with no cliché phrases — typical of human writing', strength: r3, output: 'LOW_AI', direction: 'human' });
-
-  // RULE 4: HIGH structural smoothness → MED-HIGH AI
-  const r4 = fz.smooth.high;
-  rules.push({ name: 'R4 · Smooth Transitions', desc: 'Many logical connectors at sentence starts ("additionally", "therefore") — AI writing is structurally predictable', strength: r4, output: 'MED_AI', direction: 'ai' });
-
-  // RULE 5: HIGH repetition AND HIGH filler → HIGH AI
-  const r5 = Math.min(fz.repetition.high, fz.filler.mid + fz.filler.high);
-  rules.push({ name: 'R5 · Repetition + Filler', desc: 'Repeated phrase patterns combined with filler language — strongly suggests AI generation', strength: Math.min(1, r5), output: 'HIGH_AI', direction: 'ai' });
-
-  // RULE 6: HIGH lexical diversity AND HIGH burstiness → LOW AI
-  const r6 = Math.min(fz.lexDiv.high, fz.burst.high);
-  rules.push({ name: 'R6 · Rich Vocabulary + Burstiness', desc: 'Varied vocabulary with natural rhythm variation — characteristic of human authorship', strength: r6, output: 'LOW_AI', direction: 'human' });
-
-  // RULE 7: LOW lexical diversity AND LOW burstiness → HIGH AI
-  const r7 = Math.min(fz.lexDiv.low, fz.burst.low);
-  rules.push({ name: 'R7 · Low Diversity + Low Burstiness', desc: 'Repetitive word choices with monotonous sentence rhythm — suggests AI generation', strength: r7, output: 'HIGH_AI', direction: 'ai' });
-
-  // RULE 8: Code AI patterns (if code detected)
-  if (features.isCode && features.codeAI !== null) {
-    const codeStrength = features.codeAI;
-    rules.push({ name: 'R8 · Code AI Patterns', desc: 'Excessive comments, generic variable names, and perfect indentation — typical of AI-generated code', strength: codeStrength, output: codeStrength > 0.4 ? 'HIGH_AI' : 'MED_AI', direction: codeStrength > 0.3 ? 'ai' : 'human' });
+  function fire(label,str,set){
+    rules.push({label,str});
+    if(set=="ai") ai=Math.max(ai,str);
+    else real=Math.max(real,str);
   }
 
-  return rules;
-}
+  if(f.type=="text"){
+    let b=fuzz(f.burst);
+    let r=fuzz(f.repetition);
+    let d=fuzz(f.diversity);
 
-// ─── DEFUZZIFICATION (Centroid Method) ────────────────────────────────────
-function defuzzify(rules) {
-  // Output universe: 0 to 100 (AI probability percentage)
-  // LOW_AI:  trimf centered at 15  → (0,  15, 35)
-  // MED_AI:  trimf centered at 50  → (30, 50, 70)
-  // HIGH_AI: trimf centered at 82  → (60, 82, 100)
+    fire("Low burst + high repetition → AI", Math.min(b.low,r.high),"ai");
+    fire("High diversity → Human", d.high,"real");
 
-  const steps = 200;
-  let numerator = 0, denominator = 0;
+  } else {
 
-  for (let i = 0; i <= steps; i++) {
-    const x = (i / steps) * 100;
+    let s=fuzz(f.structure);
+    let n=fuzz(f.naming);
 
-    // Aggregate: for each output class, find max rule strength
-    let aggLow = 0, aggMid = 0, aggHigh = 0;
-    rules.forEach(r => {
-      if (r.output === 'LOW_AI')  aggLow  = Math.max(aggLow,  r.strength);
-      if (r.output === 'MED_AI')  aggMid  = Math.max(aggMid,  r.strength);
-      if (r.output === 'HIGH_AI') aggHigh = Math.max(aggHigh, r.strength);
-    });
-
-    // Clip each output MF at its rule strength (Mamdani)
-    const mfLow  = Math.min(aggLow,  trimf(x, 0,  15, 35));
-    const mfMid  = Math.min(aggMid,  trimf(x, 30, 50, 70));
-    const mfHigh = Math.min(aggHigh, trimf(x, 60, 82, 100));
-
-    // Union (max)
-    const mu = Math.max(mfLow, mfMid, mfHigh);
-
-    numerator   += x * mu;
-    denominator += mu;
+    fire("High structure + clean naming → AI", Math.min(s.high,n.high),"ai");
+    fire("Low structure → Human", s.low,"real");
   }
 
-  return denominator > 0 ? numerator / denominator : 50;
+  // defuzzification (normalized centroid-like)
+  let score = ai / (ai + real || 1);
+
+  let verdict =
+    score<0.4?"REAL":
+    score<0.7?"UNCERTAIN":
+    "AI GENERATED";
+
+  return {score, verdict, rules, ai, real};
 }
 
-// ─── BUILD OUTPUT MF CHART DATA ────────────────────────────────────────────
-function buildChartData(rules, crisp) {
-  const steps = 100;
-  const labels = [], lowData = [], midData = [], highData = [], aggData = [], crispLine = [];
+// ===== RUN =====
+function run(){
+  let input=document.getElementById("input").value;
 
-  let aggLow = 0, aggMid = 0, aggHigh = 0;
-  rules.forEach(r => {
-    if (r.output === 'LOW_AI')  aggLow  = Math.max(aggLow,  r.strength);
-    if (r.output === 'MED_AI')  aggMid  = Math.max(aggMid,  r.strength);
-    if (r.output === 'HIGH_AI') aggHigh = Math.max(aggHigh, r.strength);
-  });
+  let f=analyze(input);
+  let r=runFuzzy(f);
 
-  for (let i = 0; i <= steps; i++) {
-    const x = i;
-    labels.push(x);
-    const l = Math.min(aggLow, trimf(x, 0, 15, 35));
-    const m = Math.min(aggMid, trimf(x, 30, 50, 70));
-    const h = Math.min(aggHigh, trimf(x, 60, 82, 100));
-    lowData.push(l);
-    midData.push(m);
-    highData.push(h);
-    aggData.push(Math.max(l, m, h));
-    crispLine.push(Math.abs(x - crisp) < 0.7 ? 1.05 : null);
-  }
+  document.getElementById("result").innerText =
+    "AI Probability: "+Math.round(r.score*100)+"%";
 
-  return { labels, lowData, midData, highData, aggData, crispLine };
+  let cls = r.verdict=="REAL"?"real":r.verdict=="AI GENERATED"?"ai":"mid";
+
+  document.getElementById("badge").innerHTML =
+    `<span class="badge ${cls}">${r.verdict}</span>`;
+
+  draw(r);
+  showRules(r);
+  explain(r,f);
 }
 
-// ─── CHART ─────────────────────────────────────────────────────────────────
-let chart = null;
+// ===== GRAPH =====
+function draw(r){
+  let c=document.getElementById("chart");
+  let ctx=c.getContext("2d");
 
-function renderChart(rules, crisp) {
-  const { labels, lowData, midData, highData, aggData, crispLine } = buildChartData(rules, crisp);
-  const ctx = document.getElementById('mf-chart').getContext('2d');
+  let ai=r.ai, real=r.real;
+  let total=ai+real||1;
 
-  if (chart) chart.destroy();
-  chart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [
-        {
-          label: 'Aggregated (Clipped)',
-          data: aggData,
-          borderColor: '#f5a62388',
-          backgroundColor: '#f5a62320',
-          borderWidth: 2,
-          fill: true,
-          tension: 0.1,
-          pointRadius: 0
-        },
-        {
-          label: 'LOW AI',
-          data: lowData,
-          borderColor: '#4ecdc4',
-          borderWidth: 1.5,
-          borderDash: [4, 3],
-          fill: false,
-          tension: 0.1,
-          pointRadius: 0
-        },
-        {
-          label: 'MED AI',
-          data: midData,
-          borderColor: '#f5a623',
-          borderWidth: 1.5,
-          borderDash: [4, 3],
-          fill: false,
-          tension: 0.1,
-          pointRadius: 0
-        },
-        {
-          label: 'HIGH AI',
-          data: highData,
-          borderColor: '#e05f5f',
-          borderWidth: 1.5,
-          borderDash: [4, 3],
-          fill: false,
-          tension: 0.1,
-          pointRadius: 0
-        },
-        {
-          label: `Crisp Output (${crisp.toFixed(1)}%)`,
-          data: crispLine,
-          borderColor: '#ffffff',
-          borderWidth: 2,
-          pointRadius: 0,
-          fill: false,
-          tension: 0,
-          spanGaps: false
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          labels: {
-            color: '#636b80',
-            font: { family: 'Space Mono', size: 10 },
-            boxWidth: 12,
-            padding: 10
-          }
-        },
-        tooltip: { enabled: false }
-      },
-      scales: {
-        x: {
-          title: { display: true, text: 'AI Probability Output (%)', color: '#636b80', font: { family: 'Space Mono', size: 10 } },
-          ticks: { color: '#636b80', font: { family: 'Space Mono', size: 9 }, maxTicksLimit: 11 },
-          grid: { color: '#1a1f2e' }
-        },
-        y: {
-          min: 0, max: 1.1,
-          title: { display: true, text: 'Membership (μ)', color: '#636b80', font: { family: 'Space Mono', size: 10 } },
-          ticks: { color: '#636b80', font: { family: 'Space Mono', size: 9 }, maxTicksLimit: 5 },
-          grid: { color: '#1a1f2e' }
-        }
-      }
+  let angle=(ai/total)*2*Math.PI;
+
+  ctx.fillStyle="#0f172a";
+  ctx.fillRect(0,0,350,200);
+
+  ctx.beginPath();
+  ctx.fillStyle="#ef4444";
+  ctx.moveTo(175,100);
+  ctx.arc(175,100,70,0,angle);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.fillStyle="#22c55e";
+  ctx.moveTo(175,100);
+  ctx.arc(175,100,70,angle,2*Math.PI);
+  ctx.fill();
+}
+
+// ===== RULES =====
+function showRules(r){
+  let html="<b>Rules Fired:</b><br>";
+  r.rules.forEach(x=>{
+    if(x.str>0.1){
+      html+=x.label+"<br>";
     }
   });
+  document.getElementById("rules").innerHTML=html;
 }
 
-// ─── UPDATE UI ─────────────────────────────────────────────────────────────
-function updateVerdict(crisp, rules) {
-  document.getElementById('verdict-placeholder').style.display = 'none';
-  const vd = document.getElementById('verdict-display');
-  vd.style.display = 'block';
-
-  const pct = Math.round(crisp);
-  const pctEl = document.getElementById('verdict-pct');
-  pctEl.textContent = pct + '%';
-  pctEl.className = 'pct ' + (pct >= 50 ? 'ai' : 'human');
-
-  const bar = document.getElementById('verdict-bar');
-  setTimeout(() => {
-    bar.style.width = pct + '%';
-    bar.style.background = pct >= 50
-      ? `linear-gradient(90deg, #e05f5f88, #e05f5f)`
-      : `linear-gradient(90deg, #4ecdc488, #4ecdc4)`;
-  }, 50);
-
-  const tag = document.getElementById('verdict-tag');
-  const isAI = pct >= 50;
-  tag.textContent = isAI ? '⚠ AI-Generated' : '✓ Likely Human';
-  tag.className = 'verdict-tag ' + (isAI ? 'ai' : 'human');
-
-  // Confidence breakdown (approx)
-  const lowFired = rules.filter(r => r.output === 'LOW_AI' && r.strength > 0.1).length;
-  const highFired = rules.filter(r => r.output === 'HIGH_AI' && r.strength > 0.1).length;
-  const midFired = rules.filter(r => r.output === 'MED_AI' && r.strength > 0.1).length;
-
-  document.getElementById('conf-low').textContent = lowFired + ' rules';
-  document.getElementById('conf-mid').textContent = midFired + ' rules';
-  document.getElementById('conf-high').textContent = highFired + ' rules';
+// ===== EXPLANATION =====
+function explain(r,f){
+  document.getElementById("explain").innerHTML =
+    `<b>Explanation:</b><br>
+     The system analyzed ${f.type} patterns and applied fuzzy rules.
+     Based on Mamdani inference and defuzzification, the AI probability is ${Math.round(r.score*100)}%.`;
 }
 
-function updateRules(rules) {
-  const container = document.getElementById('rules-output');
-  const sorted = [...rules].sort((a, b) => b.strength - a.strength);
-  container.innerHTML = '<div class="rules-list">' +
-    sorted.map(r => {
-      const cls = r.strength > 0.15
-        ? (r.direction === 'ai' ? 'rule-item fired-ai' : 'rule-item fired')
-        : 'rule-item';
-      return `<div class="${cls}">
-        <div class="rule-dot"></div>
-        <div>
-          <span class="rule-name">${r.name}</span>
-          ${r.desc}
-        </div>
-        <span class="rule-strength">${(r.strength * 100).toFixed(0)}%</span>
-      </div>`;
-    }).join('') + '</div>';
+// ===== UTILS =====
+function variance(a){
+  if(a.length==0) return 0;
+  let m=a.reduce((s,v)=>s+v,0)/a.length;
+  return a.reduce((s,v)=>s+(v-m)*(v-m),0)/a.length;
 }
 
-function updateFeatures(f) {
-  const grid = document.getElementById('features-grid');
-  const fData = [
-    { label: 'Lexical Diversity', val: f.lexicalDiversity, color: f.lexicalDiversity > 0.6 ? '#e05f5f' : '#4ecdc4', desc: (f.lexicalDiversity * 100).toFixed(0) + '%' },
-    { label: 'Burstiness', val: f.burstiness, color: f.burstiness > 0.6 ? '#e05f5f' : '#4ecdc4', desc: (f.burstiness * 100).toFixed(0) + '%' },
-    { label: 'Filler Phrases', val: f.fillerScore, color: f.fillerScore > 0.4 ? '#e05f5f' : '#4ecdc4', desc: (f.fillerScore * 100).toFixed(0) + '%' },
-    { label: 'Repetition', val: f.repetitionScore, color: f.repetitionScore > 0.4 ? '#e05f5f' : '#4ecdc4', desc: (f.repetitionScore * 100).toFixed(0) + '%' },
-    { label: 'Structural Smoothness', val: f.structuralSmoothness, color: f.structuralSmoothness > 0.4 ? '#e05f5f' : '#4ecdc4', desc: (f.structuralSmoothness * 100).toFixed(0) + '%' },
-    { label: 'Sentence Uniformity', val: f.uniformity, color: f.uniformity > 0.6 ? '#e05f5f' : '#4ecdc4', desc: (f.uniformity * 100).toFixed(0) + '%' }
-  ];
-
-  if (f.isCode && f.codeAI !== null) {
-    fData.push({ label: 'Code AI Score', val: f.codeAI, color: f.codeAI > 0.4 ? '#e05f5f' : '#4ecdc4', desc: (f.codeAI * 100).toFixed(0) + '%' });
-  }
-  fData.push({ label: 'Word Count', val: Math.min(1, f.wordCount / 300), color: '#f5a623', desc: f.wordCount + ' words' });
-
-  grid.innerHTML = fData.map(fd => `
-    <div class="feat-card">
-      <div class="feat-label">${fd.label}</div>
-      <div class="feat-val" style="color:${fd.color}">${fd.desc}</div>
-      <div class="feat-bar"><div class="feat-bar-fill" style="width:0%;background:${fd.color}" data-w="${(fd.val * 100).toFixed(1)}"></div></div>
-    </div>
-  `).join('');
-
-  setTimeout(() => {
-    document.querySelectorAll('.feat-bar-fill').forEach(el => {
-      el.style.width = el.dataset.w + '%';
-    });
-  }, 50);
+function clamp(v,l,h){
+  return Math.max(l,Math.min(h,v));
 }
 
-// ─── MAIN ANALYSIS ─────────────────────────────────────────────────────────
-function runAnalysis() {
-  const text = document.getElementById('text-input').value.trim();
-  if (text.length < 30) {
-    alert('Please enter at least a few sentences for meaningful analysis.');
-    return;
-  }
-
-  const features = extractFeatures(text);
-  const fuzzified = fuzzify(features);
-  const rules = applyRules(fuzzified, features);
-  const crisp = defuzzify(rules);
-
-  updateVerdict(crisp, rules);
-  updateRules(rules);
-  updateFeatures(features);
-  renderChart(rules, crisp);
-}
-
-function clearAll() {
-  document.getElementById('text-input').value = '';
-  document.getElementById('verdict-placeholder').style.display = 'block';
-  document.getElementById('verdict-display').style.display = 'none';
-  document.getElementById('rules-output').innerHTML = '<div class="placeholder-rules">No analysis run yet.</div>';
-  if (chart) { chart.destroy(); chart = null; }
-  document.getElementById('features-grid').innerHTML = ['Lexical Diversity','Burstiness','Filler Phrases','Repetition','Structural Smoothness','Sentence Uniformity'].map(n => `
-    <div class="feat-card">
-      <div class="feat-label">${n}</div>
-      <div class="feat-val" style="color:var(--muted)">—</div>
-      <div class="feat-bar"><div class="feat-bar-fill" style="width:0%"></div></div>
-    </div>`).join('');
-}
-
-function loadSample(key) {
-  document.getElementById('text-input').value = samples[key];
-}
-
-// Enter key shortcut
-document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runAnalysis();
-});
 </script>
+
 </body>
 </html>
