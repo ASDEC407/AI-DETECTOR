@@ -1,334 +1,852 @@
 <!DOCTYPE html>
 <html>
 <head>
-<title>AI Detector</title>
+<title>AI Detector (Text + Code ML)</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 
 <style>
+:root {
+  /* defaults — overwritten by JS per theme */
+  --bg:           #020617;
+  --accent:       #22c55e;
+  --accent2:      #00ffcc;
+  --danger:       #ef4444;
+  --warn:         #facc15;
+  --muted:        #64748b;
+  --text:         #e2e8f0;
+  --mono:         'JetBrains Mono', monospace;
+  --sans:         'DM Sans', sans-serif;
+
+  /* card / inner elements */
+  --card-bg:      rgba(10,18,40,0.80);
+  --card-border:  rgba(255,255,255,0.09);
+  --card-shadow:  0 8px 40px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.05);
+  --inner-bg:     rgba(0,0,0,0.30);
+  --inner-border: rgba(255,255,255,0.07);
+  --item-bg:      rgba(0,0,0,0.22);
+  --divider:      rgba(255,255,255,0.07);
+  --badge-bg:     rgba(34,197,94,0.08);
+  --badge-border: rgba(34,197,94,0.25);
+  --btn-analyze-bg: #22c55e;
+  --btn-analyze-fg: #000;
+  --scrollbar:    rgba(255,255,255,0.12);
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+
 body{
-  font-family: Arial;
-  background:#020617;
-  color:white;
+  font-family:var(--sans);
+  color:var(--text);
+  min-height:100vh;
   display:flex;
   justify-content:center;
-  padding:40px;
+  padding:40px 20px 60px;
+  position:relative;
+  overflow-x:hidden;
+  background:var(--bg);
 }
 
+#bg-canvas{
+  position:fixed;inset:0;
+  width:100%;height:100%;
+  z-index:0;pointer-events:none;
+}
+
+#theme-label{
+  position:fixed;bottom:14px;right:18px;
+  font-family:var(--mono);font-size:0.58rem;
+  color:rgba(255,255,255,0.22);
+  letter-spacing:0.1em;text-transform:uppercase;
+  z-index:10;pointer-events:none;
+}
+
+/* ── CARD ── */
 .card{
-  background:#0f172a;
-  padding:20px;
-  border-radius:12px;
-  width:500px;
+  background:var(--card-bg);
+  border:1px solid var(--card-border);
+  border-radius:18px;
+  width:580px;max-width:100%;
+  padding:28px;
+  position:relative;z-index:1;
+  box-shadow:var(--card-shadow);
+  animation:cardin 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  transition:border-color 0.4s, box-shadow 0.4s;
+}
+@keyframes cardin{
+  from{opacity:0;transform:translateY(24px) scale(0.97);}
+  to{opacity:1;transform:translateY(0) scale(1);}
 }
 
+/* accent top-left glow */
+.card::before{
+  content:'';position:absolute;top:0;left:0;
+  width:140px;height:140px;border-radius:18px 0 0 0;
+  background:radial-gradient(circle at top left, var(--accent-glow,rgba(34,197,94,0.10)), transparent 70%);
+  pointer-events:none;
+}
+
+/* ── HEADER ── */
+.header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;}
+
+h2{font-family:var(--mono);font-size:1.05rem;font-weight:700;color:var(--text);letter-spacing:-0.3px;}
+.subtitle{font-size:0.72rem;color:var(--muted);margin-top:3px;font-family:var(--mono);}
+
+.badge-method{
+  font-family:var(--mono);font-size:0.6rem;
+  color:var(--accent);
+  border:1px solid var(--badge-border);
+  border-radius:6px;padding:4px 8px;
+  background:var(--badge-bg);
+  text-align:right;line-height:1.6;white-space:nowrap;
+  transition:background 0.4s,border-color 0.4s,color 0.4s;
+}
+
+/* ── TEXTAREA ── */
 textarea{
-  width:100%;
-  height:140px;
-  box-sizing:border-box;
-  background:#020617;
-  color:white;
-  border:1px solid #1e293b;
-  margin:10px 0;
-  padding:10px;
-  resize:none;
+  width:100%;height:140px;
+  background:var(--inner-bg);
+  color:var(--text);
+  border:1px solid var(--inner-border);
+  border-radius:10px;
+  margin:0 0 12px;padding:12px 14px;
+  font-family:var(--mono);font-size:0.8rem;line-height:1.6;
+  resize:vertical;outline:none;
+  transition:border-color 0.2s,box-shadow 0.2s,background 0.4s;
 }
+textarea:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--focus-ring,rgba(34,197,94,0.12));
+}
+textarea::placeholder{color:var(--muted);}
 
+/* ── WORD COUNTER ── */
+.input-meta{display:flex;align-items:center;justify-content:space-between;margin:-6px 0 12px;min-height:18px;}
+.word-counter{font-family:var(--mono);font-size:0.65rem;color:var(--muted);transition:color 0.2s;}
+.word-counter.warn{color:var(--warn);}
+.word-counter.ok{color:var(--accent);}
+.accuracy-hint{font-family:var(--mono);font-size:0.62rem;padding:2px 8px;border-radius:4px;animation:fadeup 0.25s ease both;}
+.accuracy-hint.low {color:var(--warn);  background:rgba(250,204,21,0.08);border:1px solid rgba(250,204,21,0.2);}
+.accuracy-hint.mid {color:#fb923c;      background:rgba(251,146,60,0.08);border:1px solid rgba(251,146,60,0.2);}
+.accuracy-hint.good{color:var(--accent);background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.2);}
+
+/* ── BUTTONS ── */
+.btn-row{display:flex;gap:10px;margin-bottom:16px;}
 button{
-  padding:10px;
-  background:#22c55e;
-  border:none;
-  color:white;
-  border-radius:6px;
-  cursor:pointer;
-  margin-right:10px;
+  font-family:var(--mono);font-size:0.78rem;font-weight:600;
+  padding:9px 18px;border:none;border-radius:8px;
+  cursor:pointer;transition:all 0.15s;letter-spacing:0.02em;
+}
+#analyze-btn{background:var(--btn-analyze-bg);color:var(--btn-analyze-fg);}
+#analyze-btn:hover{filter:brightness(1.18);transform:translateY(-1px);}
+#analyze-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none;}
+#reset-btn{background:rgba(239,68,68,0.11);color:var(--danger);border:1px solid rgba(239,68,68,0.22);}
+#reset-btn:hover{background:rgba(239,68,68,0.2);}
+
+/* ── RESULT ── */
+.result{font-family:var(--mono);font-size:1.1rem;font-weight:700;margin-bottom:8px;min-height:28px;}
+
+/* ── VERDICT BADGE ── */
+.verdict-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 14px;border-radius:8px;
+  font-family:var(--mono);font-size:0.82rem;font-weight:700;
+  letter-spacing:0.05em;margin-bottom:16px;
+}
+.verdict-badge.ai  {background:rgba(239,68,68,0.12);color:var(--danger);border:1px solid rgba(239,68,68,0.3);}
+.verdict-badge.real{background:rgba(34,197,94,0.1); color:var(--accent);border:1px solid rgba(34,197,94,0.3);}
+.verdict-badge.mid {background:rgba(250,204,21,0.1);color:var(--warn);  border:1px solid rgba(250,204,21,0.3);}
+
+/* ── CHART ── */
+canvas#chart{display:block;margin:0 auto 20px;transition:filter 0.4s;}
+
+/* ── DIVIDER ── */
+.divider{border:none;border-top:1px solid var(--divider);margin:16px 0;}
+
+/* ── SECTION LABEL ── */
+.section-label{
+  font-family:var(--mono);font-size:0.62rem;letter-spacing:0.15em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:10px;
+  display:flex;align-items:center;gap:6px;
+}
+.section-label::before{
+  content:'';display:inline-block;width:5px;height:5px;
+  border-radius:50%;background:var(--accent);
+  transition:background 0.4s;
 }
 
-.reset{
-  background:#ef4444;
+/* ── BREAKDOWN ── */
+.breakdown-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.breakdown-card{
+  background:var(--item-bg);
+  border:1px solid var(--inner-border);
+  border-radius:8px;padding:10px 12px;
+  transition:background 0.4s,border-color 0.4s;
 }
+.breakdown-card .bc-label{font-family:var(--mono);font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;}
+.breakdown-card .bc-val{font-family:var(--mono);font-size:1.1rem;font-weight:700;}
+.breakdown-card .bc-bar{height:3px;background:var(--inner-border);border-radius:2px;margin-top:6px;overflow:hidden;}
+.breakdown-card .bc-bar-fill{height:100%;border-radius:2px;transition:width 0.8s cubic-bezier(0.34,1.56,0.64,1);}
 
-.result{
-  font-size:20px;
-  margin-top:10px;
+/* ── RULES ── */
+.explain{margin-top:4px;}
+.rules-list{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;padding-right:2px;}
+.rules-list::-webkit-scrollbar{width:4px;}
+.rules-list::-webkit-scrollbar-track{background:transparent;}
+.rules-list::-webkit-scrollbar-thumb{background:var(--scrollbar);border-radius:4px;}
+
+.rule-item{
+  display:flex;align-items:flex-start;gap:8px;padding:8px 10px;
+  border-radius:7px;
+  background:var(--item-bg);
+  border:1px solid transparent;
+  font-size:0.72rem;font-family:var(--mono);line-height:1.5;
+  animation:fadeup 0.3s ease both;
+  transition:background 0.4s;
 }
+@keyframes fadeup{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
 
-.badge{
-  padding:5px 10px;
-  border-radius:6px;
-  display:inline-block;
-  margin-top:5px;
-}
+.rule-item.r-ai  {border-color:rgba(239,68,68,0.22);background:rgba(239,68,68,0.05);}
+.rule-item.r-human{border-color:rgba(34,197,94,0.22);background:rgba(34,197,94,0.05);}
+.rule-item.r-mid {border-color:rgba(250,204,21,0.22);background:rgba(250,204,21,0.04);}
 
-.ai{background:#ef444422;color:#ef4444;}
-.real{background:#22c55e22;color:#22c55e;}
-.mid{background:#facc1522;color:#facc15;}
+.rule-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+.r-ai   .rule-dot{background:var(--danger);box-shadow:0 0 6px var(--danger);}
+.r-human.rule-dot,.r-human .rule-dot{background:var(--accent);box-shadow:0 0 6px var(--accent);}
+.r-mid  .rule-dot{background:var(--warn);  box-shadow:0 0 6px var(--warn);}
+.rule-text{flex:1;color:var(--text);}
 
-.guide{
-  margin-top:10px;
-  font-size:12px;
-  color:#94a3b8;
-}
+/* ── LOADING ── */
+.loading-dots span{display:inline-block;animation:blink 1.2s infinite both;color:var(--accent);}
+.loading-dots span:nth-child(2){animation-delay:0.2s;}
+.loading-dots span:nth-child(3){animation-delay:0.4s;}
+@keyframes blink{0%,80%,100%{opacity:0}40%{opacity:1}}
 
-canvas{margin-top:15px;}
-
-.rules, .explain{
-  margin-top:15px;
-  font-size:13px;
-  color:#94a3b8;
-}
+/* ── PROGRESS BAR ── */
+.prob-bar-wrap{height:5px;background:var(--inner-border);border-radius:3px;overflow:hidden;margin-bottom:14px;}
+#prob-bar-fill{height:100%;border-radius:3px;width:0%;transition:width 0.9s cubic-bezier(0.34,1.56,0.64,1),background 0.3s;}
 </style>
 </head>
 
 <body>
+<canvas id="bg-canvas"></canvas>
+<div id="theme-label"></div>
 
 <div class="card">
-<h2>AI Detector (Text / Code)</h2>
 
-<textarea id="input" placeholder="Paste text or code..."></textarea>
+  <div class="header">
+    <div>
+      <h2>AI Detector — Text &amp; Code</h2>
+      <div class="subtitle">ML Ensemble + Fuzzy Inference System</div>
+    </div>
+    <div class="badge-method">Mamdani FIS · 22 Rules<br>LR · RF · GBM</div>
+  </div>
 
-<button onclick="run()">Analyze</button>
-<button class="reset" onclick="resetAll()">Reset</button>
+  <textarea id="input" placeholder="Paste text or code here to analyze...&#10;&#10;Works on essays, explanations, code snippets, emails, social posts, and more." oninput="updateCounter()"></textarea>
 
-<div class="result" id="result"></div>
-<div id="badge"></div>
+  <div class="input-meta">
+    <span id="word-counter" class="word-counter">0 words</span>
+    <span id="accuracy-hint" class="accuracy-hint" style="display:none"></span>
+  </div>
 
-<div class="guide">
-0–40% → Likely Human<br>
-40–70% → Uncertain<br>
-70–100% → Likely AI
-</div>
+  <div class="btn-row">
+    <button id="analyze-btn" onclick="run()">▶ Analyze</button>
+    <button id="reset-btn" onclick="resetAll()">✕ Reset</button>
+  </div>
 
-<canvas id="chart" width="350" height="200"></canvas>
+  <div class="result" id="result"></div>
+  <div id="badge"></div>
 
-<div class="rules" id="rules"></div>
-<div class="explain" id="explain"></div>
+  <div class="prob-bar-wrap" id="prob-bar-wrap" style="display:none">
+    <div id="prob-bar-fill"></div>
+  </div>
+
+  <canvas id="chart" width="360" height="200"></canvas>
+
+  <div id="breakdown-section" style="display:none">
+    <hr class="divider">
+    <div class="section-label">Model Breakdown</div>
+    <div class="breakdown-grid" id="breakdown-grid"></div>
+  </div>
+
+  <div id="explain-section" style="display:none">
+    <hr class="divider">
+    <div class="section-label" id="rules-label">Fuzzy Rules Fired</div>
+    <div class="explain" id="explain"></div>
+  </div>
+
 </div>
 
 <script>
+// ═══════════════════════════════════════════════════════════════════════
+// THEMES — each has: name, bg, css vars, canvas init
+// ═══════════════════════════════════════════════════════════════════════
+const THEMES = [
 
-// ===== FEATURE EXTRACTION =====
-function analyze(input){
+  // ── 0  AURORA BOREALIS ─────────────────────────────────────────────
+  {
+    name: "Aurora Borealis",
+    bg: "#020a10",
+    vars: {
+      "--accent":           "#00ffcc",
+      "--accent2":          "#00e5ff",
+      "--accent-glow":      "rgba(0,255,204,0.12)",
+      "--card-bg":          "rgba(2,18,22,0.78)",
+      "--card-border":      "rgba(0,255,204,0.14)",
+      "--card-shadow":      "0 8px 40px rgba(0,0,0,0.7), 0 0 0 1px rgba(0,255,204,0.08), 0 0 60px rgba(0,255,204,0.04)",
+      "--inner-bg":         "rgba(0,30,30,0.45)",
+      "--inner-border":     "rgba(0,255,204,0.12)",
+      "--item-bg":          "rgba(0,20,20,0.35)",
+      "--divider":          "rgba(0,255,204,0.10)",
+      "--badge-bg":         "rgba(0,255,204,0.07)",
+      "--badge-border":     "rgba(0,255,204,0.25)",
+      "--muted":            "#5ba89a",
+      "--btn-analyze-bg":   "#00c9a0",
+      "--btn-analyze-fg":   "#001a14",
+      "--focus-ring":       "rgba(0,255,204,0.14)",
+      "--scrollbar":        "rgba(0,255,204,0.15)",
+    },
+    setup(W,H){
+      this._stars = Array.from({length:130},()=>({
+        x:Math.random()*W, y:Math.random()*H*0.75,
+        r:Math.random()<0.3?2:1,
+        f:0.5+Math.random()*2, p:Math.random()*Math.PI*2,
+      }));
+      this._bands = Array.from({length:7},(_,i)=>({
+        x:Math.random()*W, y:H*0.1+Math.random()*H*0.45,
+        w:200+Math.random()*300, h:130+Math.random()*200,
+        hue:140+i*20, speed:0.25+Math.random()*0.45,
+        phase:Math.random()*Math.PI*2, amp:30+Math.random()*60,
+      }));
+      this._t = 0;
+    },
+    tick(ctx,W,H){
+      ctx.clearRect(0,0,W,H);
+      ctx.fillStyle="#020a10"; ctx.fillRect(0,0,W,H);
+      // stars
+      for(let s of this._stars){
+        const tw=0.15+0.85*Math.abs(Math.sin(this._t*s.f+s.p));
+        ctx.globalAlpha=tw*0.5;
+        ctx.fillStyle="#fff";
+        ctx.fillRect(s.x,s.y,s.r,s.r);
+      }
+      ctx.globalAlpha=1;
+      // curtains
+      for(let b of this._bands){
+        const yo=Math.sin(this._t*b.speed+b.phase)*b.amp;
+        const g=ctx.createRadialGradient(b.x,b.y+yo,0,b.x,b.y+yo,b.w);
+        g.addColorStop(0,`hsla(${b.hue},90%,55%,0.20)`);
+        g.addColorStop(0.5,`hsla(${b.hue+30},80%,60%,0.09)`);
+        g.addColorStop(1,"transparent");
+        ctx.fillStyle=g;
+        ctx.beginPath(); ctx.ellipse(b.x,b.y+yo,b.w,b.h,0,0,Math.PI*2); ctx.fill();
+      }
+      this._t+=0.008;
+    }
+  },
 
-  let isCode = input.includes("{") || input.includes(";") || input.includes("function");
+  // ── 1  MATRIX RAIN ────────────────────────────────────────────────
+  {
+    name: "Matrix Rain",
+    bg: "#000a00",
+    vars: {
+      "--accent":           "#00ff41",
+      "--accent2":          "#39ff14",
+      "--accent-glow":      "rgba(0,255,65,0.14)",
+      "--card-bg":          "rgba(0,12,0,0.82)",
+      "--card-border":      "rgba(0,255,65,0.15)",
+      "--card-shadow":      "0 8px 40px rgba(0,0,0,0.8), 0 0 0 1px rgba(0,255,65,0.10), 0 0 50px rgba(0,255,65,0.05)",
+      "--inner-bg":         "rgba(0,18,0,0.50)",
+      "--inner-border":     "rgba(0,255,65,0.12)",
+      "--item-bg":          "rgba(0,12,0,0.40)",
+      "--divider":          "rgba(0,255,65,0.10)",
+      "--badge-bg":         "rgba(0,255,65,0.07)",
+      "--badge-border":     "rgba(0,255,65,0.25)",
+      "--muted":            "#3a8c50",
+      "--btn-analyze-bg":   "#00cc34",
+      "--btn-analyze-fg":   "#000800",
+      "--focus-ring":       "rgba(0,255,65,0.15)",
+      "--scrollbar":        "rgba(0,255,65,0.18)",
+    },
+    setup(W,H){
+      this._cols  = Math.floor(W/16);
+      this._drops = Array.from({length:this._cols},()=>Math.random()*-50);
+      this._chars = "アイウエオカキクケコサシスセソ01ABCDEF∑∏∫λΩ";
+      this._t = 0;
+    },
+    tick(ctx,W,H){
+      ctx.fillStyle="rgba(0,10,0,0.13)"; ctx.fillRect(0,0,W,H);
+      const ch = s => this._chars[Math.floor(Math.random()*this._chars.length)];
+      for(let i=0;i<this._cols;i++){
+        const y=this._drops[i]*16;
+        ctx.fillStyle="rgba(180,255,180,0.9)";
+        ctx.font="bold 13px JetBrains Mono,monospace";
+        ctx.fillText(ch(),i*16,y);
+        ctx.fillStyle=`rgba(0,${160+Math.sin(this._t+i)*40},30,0.65)`;
+        ctx.font="13px JetBrains Mono,monospace";
+        ctx.fillText(ch(),i*16,y-16);
+        if(y>H&&Math.random()>0.975) this._drops[i]=0;
+        this._drops[i]+=0.35+Math.random()*0.3;
+      }
+      this._t+=0.03;
+    }
+  },
 
-  if(isCode){
-    let lines = input.split("\n");
+  // ── 2  NEURAL NETWORK ─────────────────────────────────────────────
+  {
+    name: "Neural Network",
+    bg: "#050510",
+    vars: {
+      "--accent":           "#818cf8",
+      "--accent2":          "#a78bfa",
+      "--accent-glow":      "rgba(129,140,248,0.14)",
+      "--card-bg":          "rgba(8,8,28,0.80)",
+      "--card-border":      "rgba(129,140,248,0.16)",
+      "--card-shadow":      "0 8px 40px rgba(0,0,0,0.75), 0 0 0 1px rgba(129,140,248,0.09), 0 0 60px rgba(129,140,248,0.06)",
+      "--inner-bg":         "rgba(5,5,25,0.50)",
+      "--inner-border":     "rgba(129,140,248,0.13)",
+      "--item-bg":          "rgba(5,5,22,0.38)",
+      "--divider":          "rgba(129,140,248,0.10)",
+      "--badge-bg":         "rgba(129,140,248,0.07)",
+      "--badge-border":     "rgba(129,140,248,0.24)",
+      "--muted":            "#6b6fa8",
+      "--btn-analyze-bg":   "#6366f1",
+      "--btn-analyze-fg":   "#fff",
+      "--focus-ring":       "rgba(129,140,248,0.15)",
+      "--scrollbar":        "rgba(129,140,248,0.18)",
+    },
+    setup(W,H){
+      this._nodes = Array.from({length:55},()=>({
+        x:Math.random()*W, y:Math.random()*H,
+        vx:(Math.random()-.5)*0.4, vy:(Math.random()-.5)*0.4,
+        r:2+Math.random()*3,
+        hue:200+Math.random()*80,
+        pulse:Math.random()*Math.PI*2,
+      }));
+      this._t=0;
+    },
+    tick(ctx,W,H){
+      ctx.clearRect(0,0,W,H);
+      ctx.fillStyle="#050510"; ctx.fillRect(0,0,W,H);
+      const nd=this._nodes;
+      for(let i=0;i<nd.length;i++){
+        for(let j=i+1;j<nd.length;j++){
+          const dx=nd[i].x-nd[j].x, dy=nd[i].y-nd[j].y;
+          const d=Math.sqrt(dx*dx+dy*dy);
+          if(d<160){
+            const a=(1-d/160)*0.22+Math.abs(Math.sin(this._t*0.8+i*0.3))*0.12;
+            ctx.strokeStyle=`rgba(120,140,255,${a})`;
+            ctx.lineWidth=0.6;
+            ctx.beginPath(); ctx.moveTo(nd[i].x,nd[i].y); ctx.lineTo(nd[j].x,nd[j].y); ctx.stroke();
+          }
+        }
+      }
+      for(let n of nd){
+        const glow=0.5+0.5*Math.sin(this._t*1.5+n.pulse);
+        const g=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r*4);
+        g.addColorStop(0,`hsla(${n.hue},80%,70%,${0.7+glow*0.3})`);
+        g.addColorStop(1,"transparent");
+        ctx.fillStyle=g;
+        ctx.beginPath(); ctx.arc(n.x,n.y,n.r*4,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle=`hsla(${n.hue},90%,88%,0.9)`;
+        ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2); ctx.fill();
+        n.x+=n.vx; n.y+=n.vy;
+        if(n.x<0||n.x>W)n.vx*=-1;
+        if(n.y<0||n.y>H)n.vy*=-1;
+      }
+      this._t+=0.016;
+    }
+  },
 
-    let indent = variance(lines.map(l=>l.search(/\S|$/)));
+  // ── 3  DEEP SPACE ─────────────────────────────────────────────────
+  {
+    name: "Deep Space",
+    bg: "#000008",
+    vars: {
+      "--accent":           "#e879f9",
+      "--accent2":          "#c084fc",
+      "--accent-glow":      "rgba(232,121,249,0.12)",
+      "--card-bg":          "rgba(5,0,18,0.80)",
+      "--card-border":      "rgba(232,121,249,0.14)",
+      "--card-shadow":      "0 8px 40px rgba(0,0,0,0.8), 0 0 0 1px rgba(232,121,249,0.08), 0 0 60px rgba(100,0,130,0.08)",
+      "--inner-bg":         "rgba(8,0,20,0.48)",
+      "--inner-border":     "rgba(232,121,249,0.12)",
+      "--item-bg":          "rgba(6,0,16,0.38)",
+      "--divider":          "rgba(232,121,249,0.09)",
+      "--badge-bg":         "rgba(232,121,249,0.07)",
+      "--badge-border":     "rgba(232,121,249,0.22)",
+      "--muted":            "#8860a0",
+      "--btn-analyze-bg":   "#a855f7",
+      "--btn-analyze-fg":   "#fff",
+      "--focus-ring":       "rgba(232,121,249,0.15)",
+      "--scrollbar":        "rgba(232,121,249,0.16)",
+    },
+    setup(W,H){
+      this._layers=[
+        {stars:Array.from({length:200},()=>({x:Math.random()*W,y:Math.random()*H,r:0.6,f:1.5+Math.random()*2,p:Math.random()*Math.PI*2})),a:0.45},
+        {stars:Array.from({length:90}, ()=>({x:Math.random()*W,y:Math.random()*H,r:1.2,f:0.8+Math.random(),  p:Math.random()*Math.PI*2})),a:0.75},
+        {stars:Array.from({length:35}, ()=>({x:Math.random()*W,y:Math.random()*H,r:2.0,f:0.4+Math.random()*0.6,p:Math.random()*Math.PI*2})),a:1.0},
+      ];
+      this._neb=Array.from({length:5},()=>({x:Math.random()*W,y:Math.random()*H,r:150+Math.random()*220,hue:200+Math.random()*120,ph:Math.random()*Math.PI*2}));
+      this._shoots=[]; this._t=0;
+    },
+    tick(ctx,W,H){
+      ctx.clearRect(0,0,W,H);
+      ctx.fillStyle="#000008"; ctx.fillRect(0,0,W,H);
+      for(let n of this._neb){
+        const p=0.035+0.015*Math.sin(this._t*0.3+n.ph);
+        const g=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r);
+        g.addColorStop(0,`hsla(${n.hue},70%,40%,${p})`);
+        g.addColorStop(0.5,`hsla(${n.hue+30},60%,30%,${p*0.5})`);
+        g.addColorStop(1,"transparent");
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2); ctx.fill();
+      }
+      for(let lay of this._layers){
+        for(let s of lay.stars){
+          const tw=0.3+0.7*Math.abs(Math.sin(this._t*s.f+s.p));
+          ctx.globalAlpha=tw*lay.a;
+          ctx.fillStyle="#fff";
+          ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+        }
+      }
+      ctx.globalAlpha=1;
+      if(Math.random()<0.007) this._shoots.push({x:Math.random()*W,y:Math.random()*H*0.5,vx:4+Math.random()*7,vy:2+Math.random()*4,life:1});
+      for(let i=this._shoots.length-1;i>=0;i--){
+        const s=this._shoots[i];
+        ctx.strokeStyle=`rgba(255,255,255,${s.life*0.8})`;
+        ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.lineTo(s.x-s.vx*8,s.y-s.vy*8); ctx.stroke();
+        s.x+=s.vx; s.y+=s.vy; s.life-=0.04;
+        if(s.life<=0||s.x>W||s.y>H) this._shoots.splice(i,1);
+      }
+      this._t+=0.01;
+    }
+  },
 
-    let comments = (input.match(/\/\//g)||[]).length / (lines.length||1);
+  // ── 4  LAVA LAMP ──────────────────────────────────────────────────
+  {
+    name: "Lava Lamp",
+    bg: "#0d0005",
+    vars: {
+      "--accent":           "#ff6b6b",
+      "--accent2":          "#ff9a3c",
+      "--accent-glow":      "rgba(255,107,107,0.14)",
+      "--card-bg":          "rgba(20,4,8,0.80)",
+      "--card-border":      "rgba(255,107,107,0.16)",
+      "--card-shadow":      "0 8px 40px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,107,107,0.08), 0 0 60px rgba(180,0,40,0.07)",
+      "--inner-bg":         "rgba(18,3,6,0.50)",
+      "--inner-border":     "rgba(255,107,107,0.14)",
+      "--item-bg":          "rgba(14,2,5,0.40)",
+      "--divider":          "rgba(255,107,107,0.10)",
+      "--badge-bg":         "rgba(255,107,107,0.08)",
+      "--badge-border":     "rgba(255,107,107,0.24)",
+      "--muted":            "#a05060",
+      "--btn-analyze-bg":   "#f43f5e",
+      "--btn-analyze-fg":   "#fff",
+      "--focus-ring":       "rgba(255,107,107,0.15)",
+      "--scrollbar":        "rgba(255,107,107,0.18)",
+    },
+    setup(W,H){
+      this._blobs=Array.from({length:9},()=>({
+        x:Math.random()*W, y:H+100,
+        r:60+Math.random()*130,
+        vy:-(0.2+Math.random()*0.5),
+        hue:Math.random()*50,
+        phase:Math.random()*Math.PI*2,
+        wob:Math.random()*Math.PI*2,
+      }));
+      this._t=0;
+    },
+    tick(ctx,W,H){
+      ctx.clearRect(0,0,W,H);
+      const bg=ctx.createLinearGradient(0,0,0,H);
+      bg.addColorStop(0,"#0d0005"); bg.addColorStop(0.5,"#1a0010"); bg.addColorStop(1,"#0d0005");
+      ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+      for(let b of this._blobs){
+        const rx=b.r*(1+0.15*Math.sin(this._t*1.2+b.wob));
+        const ry=b.r*(1+0.15*Math.cos(this._t*0.9+b.wob+1));
+        const a=0.10+0.05*Math.sin(this._t*0.7+b.phase);
+        const g=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,Math.max(rx,ry));
+        g.addColorStop(0,`hsla(${b.hue},100%,62%,${a*2.2})`);
+        g.addColorStop(0.4,`hsla(${b.hue},90%,45%,${a})`);
+        g.addColorStop(1,"transparent");
+        ctx.fillStyle=g;
+        ctx.beginPath(); ctx.ellipse(b.x,b.y,rx,ry,Math.sin(this._t*0.3+b.phase)*0.4,0,Math.PI*2); ctx.fill();
+        b.y+=b.vy; b.x+=Math.sin(this._t*0.5+b.phase)*0.7;
+        if(b.y<-b.r*2){b.y=H+b.r*2;b.x=Math.random()*W;b.hue=Math.random()*50;}
+        b.wob+=0.014;
+      }
+      this._t+=0.012;
+    }
+  },
 
-    let naming = /[a-z]+[A-Z]/.test(input) ? 1 : 0;
+  // ── 5  CYBER GRID ─────────────────────────────────────────────────
+  {
+    name: "Cyber Grid",
+    bg: "#000814",
+    vars: {
+      "--accent":           "#00d4ff",
+      "--accent2":          "#0ef",
+      "--accent-glow":      "rgba(0,212,255,0.14)",
+      "--card-bg":          "rgba(0,10,22,0.82)",
+      "--card-border":      "rgba(0,212,255,0.16)",
+      "--card-shadow":      "0 8px 40px rgba(0,0,0,0.8), 0 0 0 1px rgba(0,212,255,0.09), 0 0 60px rgba(0,80,120,0.08)",
+      "--inner-bg":         "rgba(0,8,20,0.52)",
+      "--inner-border":     "rgba(0,212,255,0.13)",
+      "--item-bg":          "rgba(0,6,16,0.40)",
+      "--divider":          "rgba(0,212,255,0.10)",
+      "--badge-bg":         "rgba(0,212,255,0.07)",
+      "--badge-border":     "rgba(0,212,255,0.24)",
+      "--muted":            "#3a7a90",
+      "--btn-analyze-bg":   "#0ea5e9",
+      "--btn-analyze-fg":   "#000",
+      "--focus-ring":       "rgba(0,212,255,0.16)",
+      "--scrollbar":        "rgba(0,212,255,0.18)",
+    },
+    setup(W,H){this._t=0; this._pulse=0; this._W=W; this._H=H;},
+    tick(ctx,W,H){
+      ctx.clearRect(0,0,W,H);
+      const hor=H*0.52, vp={x:W/2,y:hor};
+      const sky=ctx.createLinearGradient(0,0,0,hor);
+      sky.addColorStop(0,"#000814"); sky.addColorStop(1,"#001030");
+      ctx.fillStyle=sky; ctx.fillRect(0,0,W,hor);
+      const gnd=ctx.createLinearGradient(0,hor,0,H);
+      gnd.addColorStop(0,"#000c20"); gnd.addColorStop(1,"#000408");
+      ctx.fillStyle=gnd; ctx.fillRect(0,hor,W,H-hor);
+      const cols=24,rows=30,off=(this._t*0.5)%1;
+      for(let i=0;i<=cols;i++){
+        const xb=W*(i/cols);
+        const fade=Math.max(0,1-Math.abs(i/cols-0.5)*1.6);
+        ctx.strokeStyle=`rgba(0,200,255,${0.12+fade*0.18})`;
+        ctx.lineWidth=0.6;
+        ctx.beginPath(); ctx.moveTo(xb,H); ctx.lineTo(vp.x,vp.y); ctx.stroke();
+      }
+      for(let j=0;j<=rows;j++){
+        const fr=((j/rows)+off)%1;
+        const y=hor+Math.pow(fr,1.8)*(H-hor);
+        ctx.strokeStyle=`rgba(0,${180+fr*60},255,${Math.pow(fr,0.5)*0.32})`;
+        ctx.lineWidth=fr*1.4;
+        ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+      }
+      const hg=ctx.createLinearGradient(0,hor-30,0,hor+30);
+      hg.addColorStop(0,"transparent");
+      hg.addColorStop(0.5,`rgba(0,180,255,${0.10+0.05*Math.sin(this._t)})`);
+      hg.addColorStop(1,"transparent");
+      ctx.fillStyle=hg; ctx.fillRect(0,hor-30,W,60);
+      this._pulse=(this._pulse+0.6)%H;
+      ctx.strokeStyle="rgba(0,255,200,0.05)";
+      ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(0,this._pulse); ctx.lineTo(W,this._pulse); ctx.stroke();
+      ctx.fillStyle="rgba(0,180,255,0.04)";
+      for(let b=0;b<22;b++){
+        const bx=(b/22)*W, bh=20+Math.sin(b*1.7)*15+Math.sin(b*3.1)*8;
+        ctx.fillRect(bx,hor-bh,W/24,bh);
+      }
+      this._t+=0.016;
+    }
+  },
 
-    let repetition = (input.match(/for|while/g)||[]).length / (lines.length||1);
+];
 
-    let randomness = variance(lines.map(l=>l.length))/100;
+// ═══════════════════════════════════════════════════════════════════════
+// BOOT — pick random theme, apply CSS vars, start canvas loop
+// ═══════════════════════════════════════════════════════════════════════
+const bgCanvas = document.getElementById("bg-canvas");
+const bgCtx    = bgCanvas.getContext("2d");
 
-    return {
-      type:"code",
-      structure: clamp(1 - indent/10,0,1),
-      comments,
-      naming,
-      repetition,
-      randomness
-    };
+const themeIdx = Math.floor(Math.random() * THEMES.length);
+const theme    = THEMES[themeIdx];
 
-  } else {
+// Apply CSS vars to :root
+const root = document.documentElement;
+root.style.setProperty("--bg", theme.bg);
+for(const [k,v] of Object.entries(theme.vars)){
+  root.style.setProperty(k, v);
+}
+document.body.style.background = theme.bg;
+document.getElementById("theme-label").textContent = "Theme: " + theme.name;
 
-    let words = input.split(/\s+/);
-    let sentences = input.split(/[.!?]/);
+function resize(){
+  bgCanvas.width  = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+  if(theme.setup) theme.setup(bgCanvas.width, bgCanvas.height);
+}
+resize();
+window.addEventListener("resize", resize);
 
-    let lengths = sentences.map(s=>s.split(" ").length);
-    let burst = clamp(variance(lengths)/40,0,1);
+(function loop(){
+  bgCanvas.width  = bgCanvas.offsetWidth  || window.innerWidth;
+  bgCanvas.height = bgCanvas.offsetHeight || window.innerHeight;
+  theme.tick(bgCtx, bgCanvas.width, bgCanvas.height);
+  requestAnimationFrame(loop);
+})();
 
-    let unique = new Set(words).size;
-    let diversity = unique / (words.length||1);
-
-    let repetition = 1 - diversity;
-
-    let formality = input.match(/however|therefore|moreover|furthermore/i)?0.8:0.3;
-
-    let avgWord = words.reduce((a,b)=>a+b.length,0)/(words.length||1);
-
-    return {
-      type:"text",
-      burst,
-      diversity,
-      repetition,
-      formality,
-      avgWord: clamp(avgWord/10,0,1)
-    };
-  }
+// ═══════════════════════════════════════════════════════════════════════
+// WORD COUNTER
+// ═══════════════════════════════════════════════════════════════════════
+function updateCounter(){
+  const text  = document.getElementById("input").value.trim();
+  const words = text ? text.match(/\S+/g).length : 0;
+  const el    = document.getElementById("word-counter");
+  const hint  = document.getElementById("accuracy-hint");
+  el.textContent = words + (words===1?" word":" words");
+  if(words===0){el.className="word-counter";hint.style.display="none";}
+  else if(words<20){el.className="word-counter warn";hint.style.display="inline";hint.className="accuracy-hint low";hint.textContent="too short — low confidence";}
+  else if(words<50){el.className="word-counter warn";hint.style.display="inline";hint.className="accuracy-hint mid";hint.textContent="low accuracy below 50 words";}
+  else if(words<100){el.className="word-counter ok";hint.style.display="inline";hint.className="accuracy-hint mid";hint.textContent="moderate accuracy";}
+  else{el.className="word-counter ok";hint.style.display="inline";hint.className="accuracy-hint good";hint.textContent="good accuracy";}
 }
 
-// ===== FUZZY =====
-function fuzz(v){
-  return {
-    low: Math.max(0,1-v),
-    med: 1-Math.abs(v-0.5)*2,
-    high: Math.max(0,v)
-  };
-}
-
-// ===== MAMDANI =====
-function runFuzzy(f){
-
-  let rules=[];
-  let ai=0, real=0;
-
-  function fire(label,str,set){
-    rules.push({label,str});
-    if(set=="ai") ai+=str;
-    else real+=str;
-  }
-
-  if(f.type=="text"){
-
-    // STRONG FEATURES
-    let smoothness = 1 - f.burst;
-    let predictability = f.repetition;
-    let complexity = f.diversity;
-
-    // AI indicators (STRONG)
-    fire("Very smooth sentence flow → AI", smoothness*1.2,"ai");
-    fire("Repetitive structure → AI", predictability*1.2,"ai");
-    fire("Formal tone → AI", f.formality*1.0,"ai");
-
-    // HUMAN indicators (STRONG)
-    fire("Irregular sentence variation → Human", f.burst*1.3,"real");
-    fire("High vocabulary diversity → Human", complexity*1.2,"real");
-
-  } else {
-
-    // STRONG FEATURES
-    let clean = f.structure;
-    let consistency = f.naming;
-    let randomness = f.randomness;
-
-    // AI indicators
-    fire("Very clean structured code → AI", clean*1.2,"ai");
-    fire("Consistent naming style → AI", consistency*1.2,"ai");
-
-    // HUMAN indicators
-    fire("Irregular messy structure → Human", (1-clean)*1.3,"real");
-    fire("High randomness → Human", randomness*1.2,"real");
-  }
-
-  // 🔥 SHARPER SCORING
-  let score = ai / (ai + real + 0.001);
-
-  // amplify differences
-  score = Math.pow(score, 1.5);
-
-  // clamp
-  score = Math.max(0.05, Math.min(0.95, score));
-
-  let verdict =
-    score<0.4?"REAL":
-    score<0.7?"UNCERTAIN":
-    "AI GENERATED";
-
-  return {score, verdict, rules, ai, real};
-}
-
-// ===== RUN =====
-function run(){
-  let input=document.getElementById("input").value.trim();
+// ═══════════════════════════════════════════════════════════════════════
+// MAIN ANALYSIS
+// ═══════════════════════════════════════════════════════════════════════
+async function run(){
+  const input = document.getElementById("input").value.trim();
   if(!input) return;
+  const wc = input.match(/\S+/g)?.length||0;
+  if(wc<10){
+    document.getElementById("result").innerText="Please enter at least 10 words for any meaningful result.";
+    document.getElementById("result").style.color="var(--warn)";
+    return;
+  }
 
-  let f=analyze(input);
-  let r=runFuzzy(f);
+  const btn=document.getElementById("analyze-btn");
+  btn.disabled=true;
+  btn.innerHTML='<span class="loading-dots"><span>●</span><span>●</span><span>●</span></span>';
 
-  document.getElementById("result").innerText =
-    "AI Probability: "+Math.round(r.score*100)+"%";
+  document.getElementById("result").innerHTML='';
+  document.getElementById("badge").innerHTML='';
+  document.getElementById("explain").innerHTML='';
+  document.getElementById("breakdown-section").style.display="none";
+  document.getElementById("explain-section").style.display="none";
+  document.getElementById("prob-bar-wrap").style.display="none";
+  clearChart();
 
-  let cls = r.verdict=="REAL"?"real":r.verdict=="AI GENERATED"?"ai":"mid";
+  try{
+    const res=await fetch("http://127.0.0.1:5000/predict",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:input})
+    });
+    if(!res.ok) throw new Error("Server error "+res.status);
+    const data=await res.json();
 
-  document.getElementById("badge").innerHTML =
-    `<span class="badge ${cls}">${r.verdict}</span>`;
+    const score=data.score, pct=Math.round(score*100);
+    const rules=data.rules||[], breakdown=data.breakdown||null;
+    const verdict=data.verdict||(score<0.38?"✓ LIKELY HUMAN":score<0.60?"~ UNCERTAIN":"⚠ AI GENERATED");
+    const cls=data.verdict_class||(score<0.38?"real":score<0.60?"mid":"ai");
 
-  draw(r);
-  showRules(r);
-  explain(r,f);
+    document.getElementById("result").innerText=`AI Probability: ${pct}%`;
+
+    const groqTag=data.claude_used
+      ?`<span style="font-size:0.6rem;font-family:var(--mono);color:#f97316;border:1px solid rgba(249,115,22,0.3);border-radius:4px;padding:2px 6px;margin-left:8px;">✦ Groq API</span>`
+      :`<span style="font-size:0.6rem;font-family:var(--mono);color:var(--muted);border:1px solid var(--inner-border);border-radius:4px;padding:2px 6px;margin-left:8px;">no API key</span>`;
+    document.getElementById("badge").innerHTML=`<span class="verdict-badge ${cls}">${verdict}</span>${groqTag}`;
+
+    const barWrap=document.getElementById("prob-bar-wrap");
+    const barFill=document.getElementById("prob-bar-fill");
+    barWrap.style.display="block";
+    const barColor=cls==="ai"?"#ef4444":cls==="real"?"#22c55e":"#facc15";
+    barFill.style.background=barColor;
+    setTimeout(()=>{barFill.style.width=pct+"%";},30);
+
+    drawDonut(score,cls);
+
+    if(breakdown){
+      document.getElementById("breakdown-section").style.display="block";
+      const ml={logistic_regression:"Logistic Regression",random_forest:"Random Forest",gradient_boosting:"Gradient Boosting",fuzzy_inference:"Fuzzy Inference (FIS)",groq_api:"Groq API (Llama 3.3 70B)"};
+      const mc={logistic_regression:"#3b82f6",random_forest:"#8b5cf6",gradient_boosting:"#f59e0b",fuzzy_inference:"#22c55e",groq_api:"#f97316"};
+      let html=Object.entries(breakdown).map(([k,v])=>{
+        const p=Math.round(v*100),c=mc[k]||"#64748b",l=ml[k]||k;
+        return `<div class="breakdown-card"><div class="bc-label">${l}</div><div class="bc-val" style="color:${c}">${p}%</div><div class="bc-bar"><div class="bc-bar-fill" data-w="${p}" style="background:${c};width:0%"></div></div></div>`;
+      }).join('');
+      if(data.claude_used&&data.claude_reason){
+        html+=`<div class="breakdown-card" style="grid-column:1/-1;border-color:rgba(249,115,22,0.2);background:rgba(249,115,22,0.04)"><div class="bc-label" style="color:#f97316">Groq API — Reason</div><div style="font-size:0.78rem;color:var(--text);margin-top:4px;font-family:var(--sans)">${data.claude_reason}</div></div>`;
+      }
+      document.getElementById("breakdown-grid").innerHTML=html;
+      setTimeout(()=>{document.querySelectorAll('.bc-bar-fill').forEach(el=>{el.style.width=el.dataset.w+'%';});},50);
+    }
+
+    document.getElementById("explain-section").style.display="block";
+    if(rules.length>0){
+      document.getElementById("rules-label").textContent=`Fuzzy Rules Fired (${rules.length} / ${data.total_rules||22})`;
+      const list=rules.map((r,i)=>{
+        const isAI=r.includes("→ AI"),isHuman=r.includes("→ Human");
+        const rc=isAI?"r-ai":isHuman?"r-human":"r-mid";
+        const sm=r.match(/\[str=([\d.]+)\]/);
+        const st=sm?Math.round(parseFloat(sm[1])*100)+"%":"";
+        const cl=r.replace(/^R\d+\s*\[str=[\d.]+\]\s*/,'').trim();
+        return `<div class="rule-item ${rc}" style="animation-delay:${i*0.04}s"><div class="rule-dot"></div><div class="rule-text">${cl}</div>${st?`<span style="font-size:0.65rem;color:var(--muted);flex-shrink:0;margin-left:6px">${st}</span>`:''}</div>`;
+      }).join('');
+      document.getElementById("explain").innerHTML=`<div class="rules-list">${list}</div>`;
+    } else {
+      document.getElementById("rules-label").textContent=`Fuzzy Rules Fired (0 / ${data.total_rules||22})`;
+      const nc=cls==="ai"?"r-ai":"r-human";
+      const nm=cls==="ai"
+        ?"<strong>No fuzzy rules fired</strong>, but ML models detected AI-level vocabulary and structural patterns."
+        :"<strong>No AI-signature patterns detected.</strong> None of the 22 fuzzy rules fired — absence of AI signals is strong evidence of human authorship.";
+      document.getElementById("explain").innerHTML=`<div class="rule-item ${nc}" style="animation-delay:0s"><div class="rule-dot"></div><div class="rule-text">${nm}</div></div>`;
+    }
+
+  } catch(err){
+    document.getElementById("result").innerText="Connection error — is the server running?";
+    document.getElementById("result").style.color="#ef4444";
+    console.error(err);
+  }
+  btn.disabled=false;
+  btn.innerHTML="▶ Analyze";
 }
 
-// ===== RESET =====
+// ── DONUT CHART ──
+function drawDonut(score,cls){
+  const c=document.getElementById("chart");
+  const ctx2=c.getContext("2d");
+  ctx2.clearRect(0,0,c.width,c.height);
+  const cx=c.width/2,cy=c.height/2,r=70,innerR=40;
+  const angle=score*2*Math.PI;
+  const fc=cls==="ai"?"#ef4444":cls==="real"?"#22c55e":"#facc15";
+  drawSeg(ctx2,cx,cy,r,innerR,0,angle,fc+"cc");
+  drawSeg(ctx2,cx,cy,r,innerR,angle,2*Math.PI,"rgba(0,0,0,0.35)");
+  ctx2.beginPath(); ctx2.arc(cx,cy,r+2,0,2*Math.PI);
+  ctx2.strokeStyle=fc+"30"; ctx2.lineWidth=8; ctx2.stroke();
+  ctx2.fillStyle="#e2e8f0";
+  ctx2.font="700 22px JetBrains Mono,monospace";
+  ctx2.textAlign="center"; ctx2.textBaseline="middle";
+  ctx2.fillText(Math.round(score*100)+"%",cx,cy-8);
+  ctx2.fillStyle="#64748b";
+  ctx2.font="400 9px JetBrains Mono,monospace";
+  ctx2.fillText("AI PROB",cx,cy+10);
+}
+function drawSeg(ctx2,cx,cy,outerR,innerR,sa,ea,color){
+  if(Math.abs(ea-sa)<0.001)return;
+  ctx2.beginPath();
+  ctx2.arc(cx,cy,outerR,sa-Math.PI/2,ea-Math.PI/2);
+  ctx2.arc(cx,cy,innerR,ea-Math.PI/2,sa-Math.PI/2,true);
+  ctx2.closePath(); ctx2.fillStyle=color; ctx2.fill();
+}
+function clearChart(){
+  const c=document.getElementById("chart");
+  c.getContext("2d").clearRect(0,0,c.width,c.height);
+}
+
 function resetAll(){
   document.getElementById("input").value="";
+  updateCounter();
   document.getElementById("result").innerText="";
+  document.getElementById("result").style.color="";
   document.getElementById("badge").innerHTML="";
-  document.getElementById("rules").innerHTML="";
   document.getElementById("explain").innerHTML="";
-  let ctx=document.getElementById("chart").getContext("2d");
-  ctx.clearRect(0,0,350,200);
+  document.getElementById("breakdown-section").style.display="none";
+  document.getElementById("explain-section").style.display="none";
+  document.getElementById("prob-bar-wrap").style.display="none";
+  document.getElementById("prob-bar-fill").style.width="0%";
+  clearChart();
 }
 
-// ===== GRAPH =====
-function draw(r){
-  let c=document.getElementById("chart");
-  let ctx=c.getContext("2d");
-
-  let ai=r.ai, real=r.real;
-  let total=ai+real||1;
-
-  let angle=(ai/total)*2*Math.PI;
-
-  ctx.fillStyle="#0f172a";
-  ctx.fillRect(0,0,350,200);
-
-  ctx.beginPath();
-  ctx.fillStyle="#ef4444";
-  ctx.moveTo(175,100);
-  ctx.arc(175,100,70,0,angle);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.fillStyle="#22c55e";
-  ctx.moveTo(175,100);
-  ctx.arc(175,100,70,angle,2*Math.PI);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.fillStyle="#0f172a";
-  ctx.arc(175,100,35,0,2*Math.PI);
-  ctx.fill();
-
-  ctx.fillStyle="white";
-  ctx.font="16px Arial";
-  ctx.fillText(Math.round(r.score*100)+"%",150,105);
-}
-
-// ===== RULES =====
-function showRules(r){
-  let html="<b>Rules Fired:</b><br>";
-  r.rules.forEach(x=>{
-    if(x.str>0.2){
-      html+=x.label+"<br>";
-    }
-  });
-  document.getElementById("rules").innerHTML=html;
-}
-
-// ===== EXPLANATION =====
-function explain(r,f){
-  document.getElementById("explain").innerHTML =
-    `<b>Explanation:</b><br>
-     The system analyzed ${f.type} patterns using multiple linguistic and structural features.
-     Mamdani fuzzy inference was applied, and a crisp output was obtained using defuzzification.
-     Final AI likelihood: ${Math.round(r.score*100)}%.`;
-}
-
-// ===== UTILS =====
-function variance(a){
-  if(a.length==0) return 0;
-  let m=a.reduce((s,v)=>s+v,0)/a.length;
-  return a.reduce((s,v)=>s+(v-m)*(v-m),0)/a.length;
-}
-
-function clamp(v,l,h){
-  return Math.max(l,Math.min(h,v));
-}
-
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==="Enter") run();
+});
 </script>
-
 </body>
 </html>
